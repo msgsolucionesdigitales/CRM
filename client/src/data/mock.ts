@@ -1,0 +1,73 @@
+import type { Board, User } from "../types";
+
+export const users: User[] = [
+  { id: "u1", name: "Sofi", role: "admin" },
+  { id: "u2", name: "Abel", role: "member" },
+  { id: "u3", name: "Marco", role: "member" },
+];
+
+// Mirrors GET /api/board (see docs/api.md) until the API exists.
+export const mockBoard: Board = {
+  id: "b1",
+  name: "Equipo Tecnoros",
+  columns: [
+    {
+      id: "c1",
+      name: "Pendiente",
+      cards: [
+        {
+          id: "k1",
+          title: "Definir identidad visual",
+          description: "Logo, paleta y tipografías para la marca",
+          priority: "medium",
+          assigneeId: "u3",
+          dueDate: "12 dic",
+        },
+        {
+          id: "k2",
+          title: "Presupuesto para cliente nuevo",
+          description: "Armar propuesta de landing + campaña",
+          priority: "high",
+          assigneeId: "u1",
+          dueDate: "10 dic",
+        },
+      ],
+    },
+    {
+      id: "c2",
+      name: "En curso",
+      cards: [
+        {
+          id: "k3",
+          title: "Campaña de Instagram",
+          description: "Contenido de diciembre: 8 piezas",
+          priority: "medium",
+          assigneeId: "u2",
+          dueDate: "15 dic",
+        },
+        {
+          id: "k4",
+          title: "Migrar hosting del sitio",
+          description: "Pasar el sitio de la agencia al servidor nuevo",
+          priority: "low",
+          assigneeId: "u2",
+          dueDate: null,
+        },
+      ],
+    },
+    {
+      id: "c3",
+      name: "Listo",
+      cards: [
+        {
+          id: "k5",
+          title: "Reunión con cliente Tecnoros",
+          description: "Relevamiento inicial de requerimientos",
+          priority: "low",
+          assigneeId: "u1",
+          dueDate: null,
+        },
+      ],
+    },
+  ],
+};
