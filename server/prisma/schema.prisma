@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  admin
+  member
+}
+
+enum Priority {
+  low
+  medium
+  high
+}
+
+model User {
+  id            String  @id @default(uuid()) @db.Uuid
+  name          String
+  email         String  @unique
+  passwordHash  String  @map("password_hash")
+  role          Role    @default(member)
+  active        Boolean @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  assignedCards Card[]  @relation("CardAssignee")
+  createdCards  Card[]  @relation("CardCreator")
+  updatedCards  Card[]  @relation("CardUpdater")
+
+  @@map("users")
+}
+
+model Board {
+  id      String        @id @default(uuid()) @db.Uuid
+  name    String
+  columns BoardColumn[]
+
+  @@map("boards")
+}
+
+model BoardColumn {
+  id       String @id @default(uuid()) @db.Uuid
+  boardId  String @map("board_id") @db.Uuid
+  name     String
+  position Int    @default(0)
+  board    Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards    Card[]
+
+  @@index([boardId, position])
+  @@map("columns")
+}
+
+model Card {
+  id          String      @id @default(uuid()) @db.Uuid
+  columnId    String      @map("column_id") @db.Uuid
+  title       String
+  description String      @default("")
+  priority    Priority    @default(medium)
+  assigneeId  String?     @map("assignee_id") @db.Uuid
+  dueDate     DateTime?   @map("due_date") @db.Date
+  position    Int         @default(0)
+  archived    Boolean     @default(false)
+  createdBy   String      @map("created_by") @db.Uuid
+  updatedBy   String?     @map("updated_by") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  column      BoardColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  assignee    User?       @relation("CardAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  creator     User        @relation("CardCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater     User?       @relation("CardUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([columnId, position])
+  @@map("cards")
+}
