@@ -5,6 +5,10 @@ node_modules/
 dist/
 dist-ssr/
 
+# Test artifacts
+test-results/
+playwright-report/
+
 # Secrets and local environment
 .env
 .env.*

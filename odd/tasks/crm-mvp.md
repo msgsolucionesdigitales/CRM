@@ -36,6 +36,7 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T8 | Card detail view and edit | S7 | inline | done | build + browser checks: prefill, save→board, reload, cancel/Escape/backdrop, drag regression |
 | T9 | User management for admin | S8 | pending | pending | |
 | T10 | Deploy prep (Postgres, env, static client build) | — | pending | pending | |
+| T11 | Test infra: Vitest + RTL (jsdom) and Playwright e2e | — | inline | done | 5 unit + 3 e2e green; S6 drag and S7 detail pinned as regression tests |
 
 ## Decisions
 
@@ -56,8 +57,10 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   would also open the card.
 - Mock `dueDate` values are ISO `YYYY-MM-DD` (mirroring `docs/api.md`) so the native date
   input works; display format ("12 dic") is derived with `Intl.DateTimeFormat`.
-- Client has no test runner yet; verification is `npm run build` (tsc + vite) plus manual
-  browser checks until Vitest + Playwright are added.
+- Testing: Vitest 5 + @testing-library/react (jsdom) for component tests co-located as
+  `*.test.tsx`; Playwright for e2e under `client/e2e/` with `webServer` auto-start.
+  Scripts: `npm test` (vitest run), `npm run test:watch`, `npm run test:e2e` (root delegates
+  to the client workspace). Vitest excludes `e2e/**`. The build (`tsc -b`) type-checks test files.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -97,3 +100,5 @@ L9 — Abel confirmed the backend (T4) is built by his colleague and authorized 
 L10 — Pulled the colleague's backend (406bda1: npm workspaces, Express + Prisma, unified `npm run dev`, Vite `/api` proxy). Reviewed `GET /api/board`: shape matches `docs/api.md`. Two issues to raise with him: `server/.env.example` is missing from the repo (swallowed by `.gitignore` `.env.*`) and no migrations are committed under `server/prisma/migrations`.
 
 L11 — T8 done per Abel's choice ("arranca por el 1"): card detail modal with editable title, description, priority, assignee and due date, built on a shared `CardFields` form (reused for T6 later). Browser pass verified: prefill, empty-title save disabled, save reflects on the card and survives reload, cancel/Escape/backdrop discard changes, drag still works and no modal opens after drop. Client still has no test runner (build + manual browser checks); adding Vitest + Playwright is a pending suggestion.
+
+L12 — Abel approved the test runners ("ok sumalos"). Added Vitest + Testing Library + jsdom (5 component tests for CardDetail) and Playwright (3 e2e: board render, drag & drop persistence incl. the no-modal-after-drop guard, detail edit persistence). All green; build still passes. Root scripts `test` and `test:e2e` delegate to the client workspace.

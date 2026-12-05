@@ -10,7 +10,9 @@
     "build": "npm run build -w client",
     "prisma:generate": "npm run prisma:generate -w server",
     "db:migrate": "npm run db:migrate -w server --",
-    "db:seed": "npm run db:seed -w server"
+    "db:seed": "npm run db:seed -w server",
+    "test": "npm run test -w client",
+    "test:e2e": "npm run test:e2e -w client"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
