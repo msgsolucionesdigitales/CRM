@@ -4,7 +4,15 @@ import { useMemo } from "react";
 import type { Column, User } from "../types";
 import { CardItem } from "./CardItem";
 
-export function ColumnView({ column, users }: { column: Column; users: User[] }) {
+export function ColumnView({
+  column,
+  users,
+  onOpenCard,
+}: {
+  column: Column;
+  users: User[];
+  onOpenCard: (cardId: string) => void;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   const usersById = new Map(users.map((user) => [user.id, user]));
   const cardIds = useMemo(() => column.cards.map((card) => card.id), [column.cards]);
@@ -29,6 +37,7 @@ export function ColumnView({ column, users }: { column: Column; users: User[] })
               key={card.id}
               card={card}
               assignee={card.assigneeId ? usersById.get(card.assigneeId) : undefined}
+              onOpen={onOpenCard}
             />
           ))}
         </div>

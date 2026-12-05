@@ -1,5 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { priorityLabels } from "../lib/labels";
 import type { Card, User } from "../types";
 
 const priorityStyles = {
@@ -8,13 +9,21 @@ const priorityStyles = {
   low: "bg-emerald-100 text-emerald-700",
 } as const;
 
-const priorityLabels = {
-  high: "Alta",
-  medium: "Media",
-  low: "Baja",
-} as const;
+function formatDueDate(iso: string) {
+  return new Intl.DateTimeFormat("es", { day: "numeric", month: "short" }).format(
+    new Date(`${iso}T00:00:00`),
+  );
+}
 
-export function CardItem({ card, assignee }: { card: Card; assignee?: User }) {
+export function CardItem({
+  card,
+  assignee,
+  onOpen,
+}: {
+  card: Card;
+  assignee?: User;
+  onOpen?: (cardId: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
 
@@ -24,6 +33,7 @@ export function CardItem({ card, assignee }: { card: Card; assignee?: User }) {
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      onClick={() => onOpen?.(card.id)}
       className={`cursor-grab touch-none rounded-lg border border-zinc-200 bg-white p-3 shadow-sm active:cursor-grabbing ${
         isDragging ? "opacity-40" : ""
       }`}
@@ -41,7 +51,7 @@ export function CardItem({ card, assignee }: { card: Card; assignee?: User }) {
       ) : null}
       <footer className="mt-2 flex items-center justify-between">
         <span className="text-[11px] text-zinc-400">
-          {card.dueDate ? `Vence ${card.dueDate}` : "Sin fecha"}
+          {card.dueDate ? `Vence ${formatDueDate(card.dueDate)}` : "Sin fecha"}
         </span>
         {assignee ? (
           <span

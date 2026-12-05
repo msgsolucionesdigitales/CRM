@@ -2,9 +2,9 @@
 
 Objective: internal web app to organize the Tecnoros team's work: a Kanban board where the admin
 (Sofi) creates and assigns tasks and the team moves cards as work advances.
-Branch: `feat/crm-mvp` (main holds the initial commit; nothing pushed to GitHub yet).
+Branch: `main` (shared with the colleague; pushed to GitHub).
 Delivery strategy: ask-on-risk (decide PR slicing at the first push/PR).
-Test runner: `npm run build` (tsc + vite); Playwright smoke used for the drag & drop check.
+Test runner: `npm run build` (tsc + vite); browser smoke checks (Playwright MCP) used until Vitest + Playwright land.
 
 ## Specs
 
@@ -33,7 +33,7 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T5 | Auth API + roles | S1, S8 | pending | pending | |
 | T6 | Board / columns / cards API | S1-S5 | pending | pending | |
 | T7 | Client ↔ API integration (replace mocks and localStorage) | S5, S6 | pending | pending | |
-| T8 | Card detail view and edit | S7 | pending | pending | |
+| T8 | Card detail view and edit | S7 | inline | done | build + browser checks: prefill, save→board, reload, cancel/Escape/backdrop, drag regression |
 | T9 | User management for admin | S8 | pending | pending | |
 | T10 | Deploy prep (Postgres, env, static client build) | — | pending | pending | |
 
@@ -47,8 +47,17 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   ("Maximum update depth exceeded") on fast cross-column drags. Trade-off: no live
   cross-column preview; the card follows the pointer via `DragOverlay` and lands on drop.
   Column `items` ids are memoized.
-- Drag & drop persists in `localStorage` during the mock stage only; real persistence lands
-  with T7.
+- Drag & drop persists in `localStorage` (key `crm-board-v2`) during the mock stage only;
+  real persistence lands with T7.
+- Card detail is a modal (`CardDetail`) reusing the shared `CardFields` form; save applies
+  the draft to board state, cancel/Escape/backdrop-close discard it.
+- dnd-kit fires a trailing `click` after a drop; a ref guard (`justDraggedRef`, cleared on
+  a 0 ms timeout) stops that click from opening the detail modal. Without it, every drop
+  would also open the card.
+- Mock `dueDate` values are ISO `YYYY-MM-DD` (mirroring `docs/api.md`) so the native date
+  input works; display format ("12 dic") is derived with `Intl.DateTimeFormat`.
+- Client has no test runner yet; verification is `npm run build` (tsc + vite) plus manual
+  browser checks until Vitest + Playwright are added.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -84,3 +93,7 @@ L7 — Verification caught a real dnd-kit bug: a fast cross-column drag crashed 
 L8 — Open questions from `docs/spec.md` §9 still await Sofi; none blocks the board + drag & drop skeleton.
 
 L9 — Abel confirmed the backend (T4) is built by his colleague and authorized the first push: "si lo hace mi compañero asi que pushea". Repo history was cleaned before the first push (discarded Next.js scaffold removed); `main` starts from the working React client + docs.
+
+L10 — Pulled the colleague's backend (406bda1: npm workspaces, Express + Prisma, unified `npm run dev`, Vite `/api` proxy). Reviewed `GET /api/board`: shape matches `docs/api.md`. Two issues to raise with him: `server/.env.example` is missing from the repo (swallowed by `.gitignore` `.env.*`) and no migrations are committed under `server/prisma/migrations`.
+
+L11 — T8 done per Abel's choice ("arranca por el 1"): card detail modal with editable title, description, priority, assignee and due date, built on a shared `CardFields` form (reused for T6 later). Browser pass verified: prefill, empty-title save disabled, save reflects on the card and survives reload, cancel/Escape/backdrop discard changes, drag still works and no modal opens after drop. Client still has no test runner (build + manual browser checks); adding Vitest + Playwright is a pending suggestion.

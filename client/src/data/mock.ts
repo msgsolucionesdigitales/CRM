@@ -21,7 +21,7 @@ export const mockBoard: Board = {
           description: "Logo, paleta y tipografías para la marca",
           priority: "medium",
           assigneeId: "u3",
-          dueDate: "12 dic",
+          dueDate: "2026-12-12",
         },
         {
           id: "k2",
@@ -29,7 +29,7 @@ export const mockBoard: Board = {
           description: "Armar propuesta de landing + campaña",
           priority: "high",
           assigneeId: "u1",
-          dueDate: "10 dic",
+          dueDate: "2026-12-10",
         },
       ],
     },
@@ -43,7 +43,7 @@ export const mockBoard: Board = {
           description: "Contenido de diciembre: 8 piezas",
           priority: "medium",
           assigneeId: "u2",
-          dueDate: "15 dic",
+          dueDate: "2026-12-15",
         },
         {
           id: "k4",
