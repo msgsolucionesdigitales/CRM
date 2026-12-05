@@ -15,6 +15,7 @@ import type { Board, Card, User } from "../types";
 import { CardDetail } from "./CardDetail";
 import type { CardDraft } from "./CardFields";
 import { ColumnView } from "./ColumnView";
+import { CreateCardDialog } from "./CreateCardDialog";
 
 const STORAGE_KEY = "crm-board-v2";
 
@@ -48,6 +49,7 @@ export function BoardView() {
   const [board, setBoard] = useState<Board>(loadBoard);
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
+  const [creatingTask, setCreatingTask] = useState(false);
   // dnd-kit fires a click after a drag ends; this ref swallows that trailing
   // click so dropping a card does not open its detail modal.
   const justDraggedRef = useRef(false);
@@ -147,6 +149,17 @@ export function BoardView() {
     }));
   }
 
+  function handleCreateCard(draft: CardDraft) {
+    setBoard((prev) => ({
+      ...prev,
+      columns: prev.columns.map((column, index) =>
+        index === 0
+          ? { ...column, cards: [...column.cards, { ...draft, id: crypto.randomUUID() }] }
+          : column,
+      ),
+    }));
+  }
+
   const activeAssignee: User | undefined = activeCard?.assigneeId
     ? users.find((user) => user.id === activeCard.assigneeId)
     : undefined;
@@ -161,6 +174,15 @@ export function BoardView() {
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveCard(null)}
     >
+      <div className="mb-4 flex items-center justify-end">
+        <button
+          type="button"
+          onClick={() => setCreatingTask(true)}
+          className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          + Nueva tarea
+        </button>
+      </div>
       <div className="flex items-start gap-4 overflow-x-auto pb-6">
         {board.columns.map((column) => (
           <ColumnView
@@ -191,6 +213,16 @@ export function BoardView() {
             handleUpdateCard(detailCard.id, draft);
             setDetailCardId(null);
           }}
+        />
+      ) : null}
+      {creatingTask ? (
+        <CreateCardDialog
+          users={users}
+          onCreate={(draft) => {
+            handleCreateCard(draft);
+            setCreatingTask(false);
+          }}
+          onClose={() => setCreatingTask(false)}
         />
       ) : null}
     </DndContext>

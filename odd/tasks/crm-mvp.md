@@ -37,6 +37,8 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T9 | User management for admin | S8 | pending | pending | |
 | T10 | Deploy prep (Postgres, env, static client build) | — | pending | pending | |
 | T11 | Test infra: Vitest + RTL (jsdom) and Playwright e2e | — | inline | done | 5 unit + 3 e2e green; S6 drag and S7 detail pinned as regression tests |
+| T12 | Create-task UI (admin) with assignee | S1, S2 | inline | done | RED→GREEN: 2 unit + 2 e2e; build green |
+| T13 | Column management UI (create/rename columns) | S3 | pending | pending | queued by Abel |
 
 ## Decisions
 
@@ -61,6 +63,9 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   `*.test.tsx`; Playwright for e2e under `client/e2e/` with `webServer` auto-start.
   Scripts: `npm test` (vitest run), `npm run test:watch`, `npm run test:e2e` (root delegates
   to the client workspace). Vitest excludes `e2e/**`. The build (`tsc -b`) type-checks test files.
+- Task creation: "+ Nueva tarea" on the board opens `CreateCardDialog` (reuses `CardFields`);
+  new cards append to the first column with `crypto.randomUUID()`. Admin-only gating is
+  deferred until auth (T5) exists.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -102,3 +107,5 @@ L10 — Pulled the colleague's backend (406bda1: npm workspaces, Express + Prism
 L11 — T8 done per Abel's choice ("arranca por el 1"): card detail modal with editable title, description, priority, assignee and due date, built on a shared `CardFields` form (reused for T6 later). Browser pass verified: prefill, empty-title save disabled, save reflects on the card and survives reload, cancel/Escape/backdrop discard changes, drag still works and no modal opens after drop. Client still has no test runner (build + manual browser checks); adding Vitest + Playwright is a pending suggestion.
 
 L12 — Abel approved the test runners ("ok sumalos"). Added Vitest + Testing Library + jsdom (5 component tests for CardDetail) and Playwright (3 e2e: board render, drag & drop persistence incl. the no-modal-after-drop guard, detail edit persistence). All green; build still passes. Root scripts `test` and `test:e2e` delegate to the client workspace.
+
+L13 — T12 done test-first: wrote the S1/S2 tests first (RED: vitest import failure + 2 e2e failures on the missing "+ Nueva tarea" button), then implemented `CreateCardDialog` + `handleCreateCard`. GREEN: 7 unit + 5 e2e + build. Abel queued column management (S3) as the next frontend slice.
