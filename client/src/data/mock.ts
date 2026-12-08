@@ -1,9 +1,9 @@
 import type { Board, User } from "../types";
 
 export const users: User[] = [
-  { id: "u1", name: "Sofi", role: "admin" },
-  { id: "u2", name: "Abel", role: "member" },
-  { id: "u3", name: "Marco", role: "member" },
+  { id: "u1", name: "Sofi", email: "sofi@tecnoros.ar", role: "admin", active: true },
+  { id: "u2", name: "Abel", email: "abel@tecnoros.ar", role: "member", active: true },
+  { id: "u3", name: "Marco", email: "marco@tecnoros.ar", role: "member", active: true },
 ];
 
 // Mirrors GET /api/board (see docs/api.md) until the API exists.

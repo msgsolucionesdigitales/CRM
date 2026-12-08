@@ -5,8 +5,8 @@ import type { Card, User } from "../types";
 import { CardDetail } from "./CardDetail";
 
 const users: User[] = [
-  { id: "u1", name: "Sofi", role: "admin" },
-  { id: "u2", name: "Abel", role: "member" },
+  { id: "u1", name: "Sofi", email: "sofi@tecnoros.ar", role: "admin", active: true },
+  { id: "u2", name: "Abel", email: "abel@tecnoros.ar", role: "member", active: true },
 ];
 
 const card: Card = {

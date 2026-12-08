@@ -12,7 +12,7 @@ built in parallel with the backend.
 - `POST /api/auth/logout` → `204`.
 - `GET /api/auth/me` → `200 { user }` · `401` if no session.
 
-`user`: `{ id, name, email, role: "admin" | "member" }`.
+`user`: `{ id, name, email, role: "admin" | "member", active: boolean }`.
 
 ## Board
 

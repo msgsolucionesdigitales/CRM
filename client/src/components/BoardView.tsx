@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { mockBoard, users } from "../data/mock";
+import { mockBoard } from "../data/mock";
 import type { Board, Card, User } from "../types";
 import { CardDetail } from "./CardDetail";
 import type { CardDraft } from "./CardFields";
@@ -45,7 +45,7 @@ function loadBoard(): Board {
   return mockBoard;
 }
 
-export function BoardView() {
+export function BoardView({ users }: { users: User[] }) {
   const [board, setBoard] = useState<Board>(loadBoard);
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const [activeColumnId, setActiveColumnId] = useState<string | null>(null);

@@ -4,7 +4,9 @@ export type Priority = "low" | "medium" | "high";
 export interface User {
   id: string;
   name: string;
+  email: string;
   role: Role;
+  active: boolean;
 }
 
 export interface Card {

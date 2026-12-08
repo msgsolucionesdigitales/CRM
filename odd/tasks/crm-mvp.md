@@ -40,6 +40,7 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T12 | Create-task UI (admin) with assignee | S1, S2 | inline | done | RED→GREEN: 2 unit + 2 e2e; build green |
 | T13 | Column management UI (create, rename, drag reorder) | S3 | inline | done | RED→GREEN: 3 e2e; full suite 7 unit + 8 e2e + build green |
 | T14 | Archive card from detail modal (soft delete) | S4 | inline | done | RED→GREEN: 1 unit + 1 e2e; full suite 8 unit + 9 e2e + build green |
+| T15 | User management screen (admin) | S8 | inline | done | RED→GREEN: 2 unit + 3 e2e; full suite 10 unit + 12 e2e + build green |
 
 ## Decisions
 
@@ -77,6 +78,12 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   filtered from the board (counts and sortable lists exclude it), mirroring the API
   contract (`POST /api/cards/:id/archive`, never a hard delete). The action lives in the
   detail modal footer and closes the modal on click.
+- User management: "Usuarios" nav tab (App-level view state, no router added). Users live
+  in App state persisted to `localStorage` (`crm-users-v1`) and flow into both views; the
+  mock never stores passwords (collected only for the future API call). Role changes and
+  de/activation are soft patches; deactivated users remain assignable until the spec says
+  otherwise. Dialog shell is now duplicated 3× — extract a shared Modal primitive when a
+  4th appears.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -126,3 +133,7 @@ L14 — T13 done test-first (RED: 3 e2e failures on missing column affordances).
 L15 — Before pushing S3, Abel asked to pull first and check on the colleague ("primero has un pull ve si mi compañero backend hiso algo"): fetch showed no new commits from the colleague (remote only has `main`, unchanged since a193fca). S3 (`4a83194`) pushed per "si pushea S3"; everything synced.
 
 L16 — T14 done test-first per "si continua" (RED: vitest failure on the missing Archivar button + 1 e2e failure). Cards are now archived from the detail modal footer (soft delete: `archived: true` persisted, filtered from view and counts). GREEN: 8 unit + 9 e2e + build (one tsc slip: the CardDetail test fixture was missing the new `archived` field — fixed). S1-S4 (Sofi's admin basics) are complete on the frontend.
+
+L17 — S4 (`b9eda86`) pushed per "pushea"; GitHub synced.
+
+L18 — T15 done test-first per "arranca" (RED: vitest import failure + 3 e2e failures). New "Usuarios" screen: team table (name, email, role select, active badge + toggle) and a create-user dialog (name/email/password/role; Crear disabled until filled). Users state lifted to App and persisted (`crm-users-v1`); `docs/api.md` user shape now includes `active`. GREEN: 10 unit + 12 e2e + build. Frontend is feature-complete for the mock stage (S1-S4, S7, S8 UI); what remains is API integration (T7) once the backend lands.
