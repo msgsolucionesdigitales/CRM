@@ -25,7 +25,7 @@ export function CardItem({
   onOpen?: (cardId: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: card.id });
+    useSortable({ id: card.id, data: { type: "card" } });
 
   return (
     <article

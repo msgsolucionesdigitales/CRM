@@ -38,7 +38,7 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T10 | Deploy prep (Postgres, env, static client build) | — | pending | pending | |
 | T11 | Test infra: Vitest + RTL (jsdom) and Playwright e2e | — | inline | done | 5 unit + 3 e2e green; S6 drag and S7 detail pinned as regression tests |
 | T12 | Create-task UI (admin) with assignee | S1, S2 | inline | done | RED→GREEN: 2 unit + 2 e2e; build green |
-| T13 | Column management UI (create/rename columns) | S3 | pending | pending | queued by Abel |
+| T13 | Column management UI (create, rename, drag reorder) | S3 | inline | done | RED→GREEN: 3 e2e; full suite 7 unit + 8 e2e + build green |
 
 ## Decisions
 
@@ -66,6 +66,12 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 - Task creation: "+ Nueva tarea" on the board opens `CreateCardDialog` (reuses `CardFields`);
   new cards append to the first column with `crypto.randomUUID()`. Admin-only gating is
   deferred until auth (T5) exists.
+- Column management: columns are sortable horizontally (outer `SortableContext` +
+  `horizontalListSortingStrategy`); dragging starts only from the header grip, reorder
+  commits on drop. Rename is inline on the column title (Enter/blur commits, Escape
+  cancels). New columns append empty via the "+ Añadir columna" ghost tile. Drags are
+  distinguished with `data: { type: "column" | "card" }`, and nested card contexts are
+  `disabled` while a column drags.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -109,3 +115,5 @@ L11 — T8 done per Abel's choice ("arranca por el 1"): card detail modal with e
 L12 — Abel approved the test runners ("ok sumalos"). Added Vitest + Testing Library + jsdom (5 component tests for CardDetail) and Playwright (3 e2e: board render, drag & drop persistence incl. the no-modal-after-drop guard, detail edit persistence). All green; build still passes. Root scripts `test` and `test:e2e` delegate to the client workspace.
 
 L13 — T12 done test-first: wrote the S1/S2 tests first (RED: vitest import failure + 2 e2e failures on the missing "+ Nueva tarea" button), then implemented `CreateCardDialog` + `handleCreateCard`. GREEN: 7 unit + 5 e2e + build. Abel queued column management (S3) as the next frontend slice.
+
+L14 — T13 done test-first (RED: 3 e2e failures on missing column affordances). Columns can now be created ("+ Añadir columna" ghost tile), renamed (click the title, inline input) and reordered by dragging the header grip; all persist to localStorage and survive reload. Nested dnd-kit pattern: outer horizontal SortableContext for columns with `data: { type: "column" }`, cards keep `data: { type: "card" }`, reorder commits on drop only (same loop lesson as L7). GREEN: 7 unit + 8 e2e + build. Note: `docs/spec.md` has uncommitted local edits not made by the agent (table reformat + one word in §9 question 1); left untouched.

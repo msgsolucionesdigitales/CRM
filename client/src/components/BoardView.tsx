@@ -8,8 +8,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { arrayMove } from "@dnd-kit/sortable";
-import { useEffect, useRef, useState } from "react";
+import { SortableContext, arrayMove, horizontalListSortingStrategy } from "@dnd-kit/sortable";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { mockBoard, users } from "../data/mock";
 import type { Board, Card, User } from "../types";
 import { CardDetail } from "./CardDetail";
@@ -48,15 +48,20 @@ function loadBoard(): Board {
 export function BoardView() {
   const [board, setBoard] = useState<Board>(loadBoard);
   const [activeCard, setActiveCard] = useState<Card | null>(null);
+  const [activeColumnId, setActiveColumnId] = useState<string | null>(null);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
+  const [addingColumn, setAddingColumn] = useState(false);
+  const [newColumnName, setNewColumnName] = useState("");
   // dnd-kit fires a click after a drag ends; this ref swallows that trailing
-  // click so dropping a card does not open its detail modal.
+  // click so dropping does not also open interactive elements.
   const justDraggedRef = useRef(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
+
+  const columnIds = useMemo(() => board.columns.map((column) => column.id), [board.columns]);
 
   useEffect(() => {
     try {
@@ -67,6 +72,10 @@ export function BoardView() {
   }, [board]);
 
   function handleDragStart(event: DragStartEvent) {
+    if (event.active.data.current?.type === "column") {
+      setActiveColumnId(String(event.active.id));
+      return;
+    }
     const column = findColumn(board, String(event.active.id));
     setActiveCard(column?.cards.find((card) => card.id === event.active.id) ?? null);
   }
@@ -81,7 +90,24 @@ export function BoardView() {
       justDraggedRef.current = false;
     }, 0);
     setActiveCard(null);
-    if (!over || active.id === over.id) return;
+    setActiveColumnId(null);
+    if (!over) return;
+
+    if (active.data.current?.type === "column") {
+      const draggedId = String(active.id);
+      const overId = String(over.id);
+      setBoard((prev) => {
+        const overColumn = findColumn(prev, overId);
+        if (!overColumn) return prev;
+        const oldIndex = prev.columns.findIndex((column) => column.id === draggedId);
+        const newIndex = prev.columns.findIndex((column) => column.id === overColumn.id);
+        if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return prev;
+        return { ...prev, columns: arrayMove(prev.columns, oldIndex, newIndex) };
+      });
+      return;
+    }
+
+    if (active.id === over.id) return;
     const activeId = String(active.id);
     const overId = String(over.id);
 
@@ -160,9 +186,29 @@ export function BoardView() {
     }));
   }
 
+  function handleRenameColumn(columnId: string, name: string) {
+    setBoard((prev) => ({
+      ...prev,
+      columns: prev.columns.map((column) =>
+        column.id === columnId ? { ...column, name } : column,
+      ),
+    }));
+  }
+
+  function handleAddColumn(name: string) {
+    setBoard((prev) => ({
+      ...prev,
+      columns: [...prev.columns, { id: crypto.randomUUID(), name, cards: [] }],
+    }));
+  }
+
   const activeAssignee: User | undefined = activeCard?.assigneeId
     ? users.find((user) => user.id === activeCard.assigneeId)
     : undefined;
+
+  const activeColumn = activeColumnId
+    ? (board.columns.find((column) => column.id === activeColumnId) ?? null)
+    : null;
 
   const detailCard = detailCardId ? findCard(board, detailCardId) : null;
 
@@ -172,7 +218,10 @@ export function BoardView() {
       collisionDetection={closestCorners}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setActiveCard(null)}
+      onDragCancel={() => {
+        setActiveCard(null);
+        setActiveColumnId(null);
+      }}
     >
       <div className="mb-4 flex items-center justify-end">
         <button
@@ -184,14 +233,72 @@ export function BoardView() {
         </button>
       </div>
       <div className="flex items-start gap-4 overflow-x-auto pb-6">
-        {board.columns.map((column) => (
-          <ColumnView
-            key={column.id}
-            column={column}
-            users={users}
-            onOpenCard={handleOpenCard}
-          />
-        ))}
+        <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
+          {board.columns.map((column) => (
+            <ColumnView
+              key={column.id}
+              column={column}
+              users={users}
+              onOpenCard={handleOpenCard}
+              onRename={handleRenameColumn}
+            />
+          ))}
+        </SortableContext>
+        {addingColumn ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = newColumnName.trim();
+              if (!name) return;
+              handleAddColumn(name);
+              setNewColumnName("");
+              setAddingColumn(false);
+            }}
+            className="w-72 shrink-0 rounded-xl bg-zinc-200/70 p-3"
+          >
+            <input
+              autoFocus
+              aria-label="Nombre de la nueva columna"
+              placeholder="Nombre de la nueva columna"
+              value={newColumnName}
+              onChange={(event) => setNewColumnName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setNewColumnName("");
+                  setAddingColumn(false);
+                }
+              }}
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+            />
+            <div className="mt-2 flex gap-2">
+              <button
+                type="submit"
+                className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                Añadir
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewColumnName("");
+                  setAddingColumn(false);
+                }}
+                className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingColumn(true)}
+            aria-label="Añadir columna"
+            className="w-72 shrink-0 rounded-xl bg-zinc-200/40 p-3 text-left text-sm font-medium text-zinc-500 hover:bg-zinc-200/70"
+          >
+            + Añadir columna
+          </button>
+        )}
       </div>
       <DragOverlay>
         {activeCard ? (
@@ -200,6 +307,10 @@ export function BoardView() {
             <p className="mt-1 text-xs text-zinc-500">
               {activeAssignee ? activeAssignee.name : "Sin asignar"}
             </p>
+          </div>
+        ) : activeColumn ? (
+          <div className="w-72 rounded-xl bg-zinc-200/90 p-3 shadow-lg">
+            <p className="text-sm font-semibold text-zinc-700">{activeColumn.name}</p>
           </div>
         ) : null}
       </DragOverlay>
