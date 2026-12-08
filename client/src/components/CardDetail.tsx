@@ -7,11 +7,13 @@ export function CardDetail({
   users,
   onSave,
   onClose,
+  onArchive,
 }: {
   card: Card;
   users: User[];
   onSave: (draft: CardDraft) => void;
   onClose: () => void;
+  onArchive?: () => void;
 }) {
   const [draft, setDraft] = useState<CardDraft>({
     title: card.title,
@@ -56,22 +58,35 @@ export function CardDetail({
           </button>
         </header>
         <CardFields value={draft} onChange={setDraft} users={users} />
-        <footer className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={!canSave}
-            onClick={() => onSave(draft)}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Guardar
-          </button>
+        <footer className="mt-5 flex items-center justify-between">
+          {onArchive ? (
+            <button
+              type="button"
+              onClick={onArchive}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            >
+              Archivar
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={() => onSave(draft)}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Guardar
+            </button>
+          </div>
         </footer>
       </div>
     </div>

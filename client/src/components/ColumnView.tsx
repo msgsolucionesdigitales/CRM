@@ -27,7 +27,8 @@ export function ColumnView({
     (over?.id === column.id || column.cards.some((card) => card.id === over?.id));
 
   const usersById = new Map(users.map((user) => [user.id, user]));
-  const cardIds = useMemo(() => column.cards.map((card) => card.id), [column.cards]);
+  const visibleCards = useMemo(() => column.cards.filter((card) => !card.archived), [column.cards]);
+  const cardIds = useMemo(() => visibleCards.map((card) => card.id), [visibleCards]);
 
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(column.name);
@@ -93,7 +94,7 @@ export function ColumnView({
           </h2>
         )}
         <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-zinc-500">
-          {column.cards.length}
+          {visibleCards.length}
         </span>
       </header>
       <SortableContext
@@ -102,7 +103,7 @@ export function ColumnView({
         disabled={draggingColumn}
       >
         <div className="flex min-h-24 flex-1 flex-col gap-2">
-          {column.cards.map((card) => (
+          {visibleCards.map((card) => (
             <CardItem
               key={card.id}
               card={card}

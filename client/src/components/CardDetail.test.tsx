@@ -16,6 +16,7 @@ const card: Card = {
   priority: "medium",
   assigneeId: "u1",
   dueDate: "2026-12-12",
+  archived: false,
 };
 
 describe("CardDetail", () => {
@@ -74,5 +75,23 @@ describe("CardDetail", () => {
     await user.keyboard("{Escape}");
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onArchive when Archivar is clicked", async () => {
+    const onArchive = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <CardDetail
+        card={card}
+        users={users}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        onArchive={onArchive}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Archivar" }));
+
+    expect(onArchive).toHaveBeenCalledTimes(1);
   });
 });

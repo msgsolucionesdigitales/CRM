@@ -14,6 +14,7 @@ export interface Card {
   priority: Priority;
   assigneeId: string | null;
   dueDate: string | null;
+  archived: boolean;
 }
 
 export interface Column {

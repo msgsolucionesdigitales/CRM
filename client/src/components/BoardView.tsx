@@ -180,7 +180,7 @@ export function BoardView() {
       ...prev,
       columns: prev.columns.map((column, index) =>
         index === 0
-          ? { ...column, cards: [...column.cards, { ...draft, id: crypto.randomUUID() }] }
+          ? { ...column, cards: [...column.cards, { ...draft, id: crypto.randomUUID(), archived: false }] }
           : column,
       ),
     }));
@@ -199,6 +199,18 @@ export function BoardView() {
     setBoard((prev) => ({
       ...prev,
       columns: [...prev.columns, { id: crypto.randomUUID(), name, cards: [] }],
+    }));
+  }
+
+  function handleArchiveCard(cardId: string) {
+    setBoard((prev) => ({
+      ...prev,
+      columns: prev.columns.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) =>
+          card.id === cardId ? { ...card, archived: true } : card,
+        ),
+      })),
     }));
   }
 
@@ -322,6 +334,10 @@ export function BoardView() {
           onClose={() => setDetailCardId(null)}
           onSave={(draft) => {
             handleUpdateCard(detailCard.id, draft);
+            setDetailCardId(null);
+          }}
+          onArchive={() => {
+            handleArchiveCard(detailCard.id);
             setDetailCardId(null);
           }}
         />

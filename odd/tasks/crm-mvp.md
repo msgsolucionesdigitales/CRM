@@ -39,6 +39,7 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T11 | Test infra: Vitest + RTL (jsdom) and Playwright e2e | — | inline | done | 5 unit + 3 e2e green; S6 drag and S7 detail pinned as regression tests |
 | T12 | Create-task UI (admin) with assignee | S1, S2 | inline | done | RED→GREEN: 2 unit + 2 e2e; build green |
 | T13 | Column management UI (create, rename, drag reorder) | S3 | inline | done | RED→GREEN: 3 e2e; full suite 7 unit + 8 e2e + build green |
+| T14 | Archive card from detail modal (soft delete) | S4 | inline | done | RED→GREEN: 1 unit + 1 e2e; full suite 8 unit + 9 e2e + build green |
 
 ## Decisions
 
@@ -72,6 +73,10 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   cancels). New columns append empty via the "+ Añadir columna" ghost tile. Drags are
   distinguished with `data: { type: "column" | "card" }`, and nested card contexts are
   `disabled` while a column drags.
+- Archiving is a soft delete: the card keeps `archived: true` in board state and is
+  filtered from the board (counts and sortable lists exclude it), mirroring the API
+  contract (`POST /api/cards/:id/archive`, never a hard delete). The action lives in the
+  detail modal footer and closes the modal on click.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -117,3 +122,7 @@ L12 — Abel approved the test runners ("ok sumalos"). Added Vitest + Testing Li
 L13 — T12 done test-first: wrote the S1/S2 tests first (RED: vitest import failure + 2 e2e failures on the missing "+ Nueva tarea" button), then implemented `CreateCardDialog` + `handleCreateCard`. GREEN: 7 unit + 5 e2e + build. Abel queued column management (S3) as the next frontend slice.
 
 L14 — T13 done test-first (RED: 3 e2e failures on missing column affordances). Columns can now be created ("+ Añadir columna" ghost tile), renamed (click the title, inline input) and reordered by dragging the header grip; all persist to localStorage and survive reload. Nested dnd-kit pattern: outer horizontal SortableContext for columns with `data: { type: "column" }`, cards keep `data: { type: "card" }`, reorder commits on drop only (same loop lesson as L7). GREEN: 7 unit + 8 e2e + build. Note: `docs/spec.md` has uncommitted local edits not made by the agent (table reformat + one word in §9 question 1); left untouched.
+
+L15 — Before pushing S3, Abel asked to pull first and check on the colleague ("primero has un pull ve si mi compañero backend hiso algo"): fetch showed no new commits from the colleague (remote only has `main`, unchanged since a193fca). S3 (`4a83194`) pushed per "si pushea S3"; everything synced.
+
+L16 — T14 done test-first per "si continua" (RED: vitest failure on the missing Archivar button + 1 e2e failure). Cards are now archived from the detail modal footer (soft delete: `archived: true` persisted, filtered from view and counts). GREEN: 8 unit + 9 e2e + build (one tsc slip: the CardDetail test fixture was missing the new `archived` field — fixed). S1-S4 (Sofi's admin basics) are complete on the frontend.
