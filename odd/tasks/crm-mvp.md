@@ -45,7 +45,7 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T13 | Column management UI (create, rename, drag reorder) | S3 | inline | done | RED→GREEN: 3 e2e; full suite 7 unit + 8 e2e + build green |
 | T14 | Archive card from detail modal (soft delete) | S4 | inline | done | RED→GREEN: 1 unit + 1 e2e; full suite 8 unit + 9 e2e + build green |
 | T15 | User management screen (admin) | S8 | inline | done | RED→GREEN: 2 unit + 3 e2e; full suite 10 unit + 12 e2e + build green |
-| T16 | Project overview, per-project boards and user-story model | S9-S11 | inline | in progress | Code and mocked end-to-end flows implemented; schema migration staged, not deployed |
+| T16 | Project overview, per-project boards and user-story model | S9-S11 | inline | in progress | Code and mocked end-to-end flows implemented; migrations applied on Supabase; dev stack verified live (2026-12-09) |
 
 ## Decisions
 
@@ -145,3 +145,13 @@ L20 — Recovered Sofi's explicit project-board requirements from the conversati
 implementation followed the stale single-board spec instead; project overview, per-project
 boards, Como/Quiero/Para and HU numbering are now being added. The new database migration has
 not been deployed to Supabase.
+
+L21 — Supabase dev DB configured and verified live from Abel's machine (2026-12-09): all 3
+migrations are already applied ("schema is up to date") and the DB holds the team accounts
+(Sofia Genta admin; Lisandro and Abel members) plus the "Equipo Tecnoros" project with 5
+stories. Fixed the root dev flow: `npm run dev` from the repo root did not load `server/.env`
+(dotenv resolves from `process.cwd()`), and the server `--watch` caused an infinite restart
+loop with the Vite middleware (every restart recreates a temp config file the watcher picks
+up). `dev`/`start` now delegate to the server workspace without `--watch`. Verified live: :3001
+serves the app with `database: connected`. Full smoke test pending login credentials for
+`abel@tecnoros.ar`.

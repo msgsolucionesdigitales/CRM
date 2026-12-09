@@ -7,8 +7,8 @@
     "server"
   ],
   "scripts": {
-    "dev": "node server/server.js",
-    "start": "node server/server.js",
+    "dev": "npm run dev -w server",
+    "start": "npm run start -w server",
     "build": "npm run build -w client",
     "prisma:generate": "npm run prisma:generate -w server",
     "db:migrate": "npm run db:migrate -w server --",
