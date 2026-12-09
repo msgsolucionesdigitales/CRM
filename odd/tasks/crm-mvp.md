@@ -155,3 +155,14 @@ loop with the Vite middleware (every restart recreates a temp config file the wa
 up). `dev`/`start` now delegate to the server workspace without `--watch`. Verified live: :3001
 serves the app with `database: connected`. Full smoke test pending login credentials for
 `abel@tecnoros.ar`.
+
+L22 — Live smoke test (login → projects → board → card move) passed with one bug found:
+`PATCH /api/cards/:id/move` failed with P2028 (Prisma's 5s interactive transaction timeout)
+because the ~9-query transaction is slower than 5s on the remote Supabase DB (measured
+~0.6-1.1s per query round-trip from Argentina; a board read takes ~2.8s). Fixed with a
+client-level `transactionOptions` default in `server.js` (maxWait 10s, timeout 15s), which
+also covers create/archive/column/user transactions. Verified: card move round-trip works
+(Por hacer → En proceso → back, ~13s per move at current latency). Follow-ups: moving the
+Supabase project to a closer region (e.g. sa-east-1) is the single biggest win for every
+endpoint, and the move transaction could batch its position renumbering (currently one
+update per affected card, with includes).
