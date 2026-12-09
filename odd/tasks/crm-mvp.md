@@ -1,14 +1,15 @@
-# CRM MVP — team task board (Trello + Jira mix)
+# CRM MVP — project-based user-story boards (Trello + Jira mix)
 
-Objective: internal web app to organize the Tecnoros team's work: a Kanban board where the admin
-(Sofi) creates and assigns tasks and the team moves cards as work advances.
+Objective: internal web app to organize the Tecnoros team's work by project. The general view
+shows projects and their user-story progress; each project has a Kanban board where the team
+moves assigned stories through their stages.
 Branch: `main` (shared with the colleague; pushed to GitHub).
 Delivery strategy: ask-on-risk (decide PR slicing at the first push/PR).
 Test runner: `npm run build` (tsc + vite); browser smoke checks (Playwright MCP) used until Vitest + Playwright land.
 
 ## Specs
 
-Source of truth: `docs/spec.md` (v0.1). IDs below are stable.
+Source of truth: `docs/spec.md`. IDs below are stable.
 
 - S1 — Admin creates a task (title, description, priority, assignee, due date); it appears in the first column, visible to all users.
 - S2 — Admin assigns a task to a member; the assignee shows on the card.
@@ -18,6 +19,9 @@ Source of truth: `docs/spec.md` (v0.1). IDs below are stable.
 - S6 — Member moves a card between columns via drag & drop; persisted on drop, survives reload, other users see it updated.
 - S7 — Member opens the card detail and edits it; changes save and reflect on the board card.
 - S8 — Admin manages team accounts (create users, set role); a new user can log in, a deactivated one cannot.
+- S9 — The general view shows projects, not loose tasks, with completion based on active user stories.
+- S10 — Each project has its own board with **Por hacer**, **En proceso**, and **Completado** stages.
+- S11 — Each story has an automatically generated project-scoped HU number and Como/Quiero/Para fields.
 
 Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se muevan las tarjetas",
 "nada muy complicado", "y yo como admin pueda poner las tareas", "Que sea una mezcla entre Trello y jira".
@@ -29,18 +33,19 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
 | T1 | Repo layout + Vite React client scaffold (stack B) | — | inline | done | feat commit |
 | T2 | API contract draft (`docs/api.md`) | S1-S8 | inline | done | feat commit |
 | T3 | Kanban board UI + drag & drop with mock data | S5, S6 | inline | done | build + Playwright drag check (card moved, survived reload) |
-| T4 | Server scaffold: Express + Prisma + Postgres | S1-S8 | delegated | pending | colleague's, from `docs/api.md` |
-| T5 | Auth API + roles | S1, S8 | pending | pending | |
-| T6 | Board / columns / cards API | S1-S5 | pending | pending | |
-| T7 | Client ↔ API integration (replace mocks and localStorage) | S5, S6 | pending | pending | |
+| T4 | Server scaffold: Express + Prisma + Postgres | S1-S8 | delegated | done | Express, Prisma and Postgres are wired |
+| T5 | Auth API + roles | S1, S8 | inline | done | scrypt, HttpOnly sessions, bootstrap admin and role checks |
+| T6 | Board / columns / cards API | S1-S5 | inline | done | validated persistent write endpoints |
+| T7 | Client ↔ API integration (replace mocks and localStorage) | S5, S6 | inline | done | authenticated reads and persisted board mutations |
 | T8 | Card detail view and edit | S7 | inline | done | build + browser checks: prefill, save→board, reload, cancel/Escape/backdrop, drag regression |
-| T9 | User management for admin | S8 | pending | pending | |
+| T9 | User management for admin | S8 | inline | done | user list/create/role/active updates via API |
 | T10 | Deploy prep (Postgres, env, static client build) | — | pending | pending | |
 | T11 | Test infra: Vitest + RTL (jsdom) and Playwright e2e | — | inline | done | 5 unit + 3 e2e green; S6 drag and S7 detail pinned as regression tests |
 | T12 | Create-task UI (admin) with assignee | S1, S2 | inline | done | RED→GREEN: 2 unit + 2 e2e; build green |
 | T13 | Column management UI (create, rename, drag reorder) | S3 | inline | done | RED→GREEN: 3 e2e; full suite 7 unit + 8 e2e + build green |
 | T14 | Archive card from detail modal (soft delete) | S4 | inline | done | RED→GREEN: 1 unit + 1 e2e; full suite 8 unit + 9 e2e + build green |
 | T15 | User management screen (admin) | S8 | inline | done | RED→GREEN: 2 unit + 3 e2e; full suite 10 unit + 12 e2e + build green |
+| T16 | Project overview, per-project boards and user-story model | S9-S11 | inline | in progress | Code and mocked end-to-end flows implemented; schema migration staged, not deployed |
 
 ## Decisions
 
@@ -52,8 +57,8 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   ("Maximum update depth exceeded") on fast cross-column drags. Trade-off: no live
   cross-column preview; the card follows the pointer via `DragOverlay` and lands on drop.
   Column `items` ids are memoized.
-- Drag & drop persists in `localStorage` (key `crm-board-v2`) during the mock stage only;
-  real persistence lands with T7.
+- Drag & drop is persisted by `PATCH /api/cards/:id/move`; the Playwright suite uses a
+  route-intercepted in-memory API rather than a real database.
 - Card detail is a modal (`CardDetail`) reusing the shared `CardFields` form; save applies
   the draft to board state, cancel/Escape/backdrop-close discard it.
 - dnd-kit fires a trailing `click` after a drop; a ref guard (`justDraggedRef`, cleared on
@@ -65,25 +70,21 @@ Quoted from Sofi (verbatim): "historias de usuario", "requerimientos", "que se m
   `*.test.tsx`; Playwright for e2e under `client/e2e/` with `webServer` auto-start.
   Scripts: `npm test` (vitest run), `npm run test:watch`, `npm run test:e2e` (root delegates
   to the client workspace). Vitest excludes `e2e/**`. The build (`tsc -b`) type-checks test files.
-- Task creation: "+ Nueva tarea" on the board opens `CreateCardDialog` (reuses `CardFields`);
-  new cards append to the first column with `crypto.randomUUID()`. Admin-only gating is
-  deferred until auth (T5) exists.
+- Task creation: "+ Nueva tarea" opens `CreateCardDialog` (reuses `CardFields`); the
+  admin-only action persists through `POST /api/cards`.
 - Column management: columns are sortable horizontally (outer `SortableContext` +
   `horizontalListSortingStrategy`); dragging starts only from the header grip, reorder
   commits on drop. Rename is inline on the column title (Enter/blur commits, Escape
   cancels). New columns append empty via the "+ Añadir columna" ghost tile. Drags are
   distinguished with `data: { type: "column" | "card" }`, and nested card contexts are
   `disabled` while a column drags.
-- Archiving is a soft delete: the card keeps `archived: true` in board state and is
-  filtered from the board (counts and sortable lists exclude it), mirroring the API
-  contract (`POST /api/cards/:id/archive`, never a hard delete). The action lives in the
-  detail modal footer and closes the modal on click.
-- User management: "Usuarios" nav tab (App-level view state, no router added). Users live
-  in App state persisted to `localStorage` (`crm-users-v1`) and flow into both views; the
-  mock never stores passwords (collected only for the future API call). Role changes and
-  de/activation are soft patches; deactivated users remain assignable until the spec says
-  otherwise. Dialog shell is now duplicated 3× — extract a shared Modal primitive when a
-  4th appears.
+- Archiving is a soft delete through `POST /api/cards/:id/archive`; the modal closes on
+  success and archived records are omitted from board reads.
+- User management: "Usuarios" is admin-only and uses authenticated API reads/writes; passwords
+  are hashed server-side and deactivated users cannot sign in or be assigned to new tasks.
+- Project workflow: a project owns one board, board cards are user stories with Como/Quiero/Para
+  fields, and the HU sequence is allocated atomically per project. The staged migration preserves
+  existing cards by mapping their title to Quiero and description to Para.
 - Vite/React versions: React 19, Vite 8, Tailwind 4 (@tailwindcss/vite).
 - Next.js scaffold from the first attempt was removed (never pushed).
 
@@ -137,3 +138,10 @@ L16 — T14 done test-first per "si continua" (RED: vitest failure on the missin
 L17 — S4 (`b9eda86`) pushed per "pushea"; GitHub synced.
 
 L18 — T15 done test-first per "arranca" (RED: vitest import failure + 3 e2e failures). New "Usuarios" screen: team table (name, email, role select, active badge + toggle) and a create-user dialog (name/email/password/role; Crear disabled until filled). Users state lifted to App and persisted (`crm-users-v1`); `docs/api.md` user shape now includes `active`. GREEN: 10 unit + 12 e2e + build. Frontend is feature-complete for the mock stage (S1-S4, S7, S8 UI); what remains is API integration (T7) once the backend lands.
+
+L19 — Completed the MVP integration: database-backed sessions and scrypt passwords, first-admin setup, role-checked user/card/column endpoints, and client login with persistent writes. Added the sessions migration and production seed bootstrap variables. Unit and browser tests use mocked/in-memory data; no real Supabase database is used by tests.
+
+L20 — Recovered Sofi's explicit project-board requirements from the conversation. The prior
+implementation followed the stale single-board spec instead; project overview, per-project
+boards, Como/Quiero/Para and HU numbering are now being added. The new database migration has
+not been deployed to Supabase.

@@ -1,94 +1,172 @@
+
 import "dotenv/config";
-import cors from "cors";
 import express from "express";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
+import { ApiError, createApiRouter } from "./api.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
+const httpServer = createServer(app);
 const prisma = new PrismaClient();
+
 const port = Number(process.env.PORT ?? 3001);
+const isProduction = process.env.NODE_ENV === "production";
+const clientPath = path.resolve(__dirname, "../client");
+const distPath = path.join(clientPath, "dist");
 
-app.use(cors({
-  origin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
-  credentials: true,
-}));
-app.use(express.json());
+let vite;
 
-app.get("/api/health", async (_req, res) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    res.json({ status: "ok", database: "connected" });
-  } catch (error) {
-    console.error("Database health check failed:", error);
-    res.status(503).json({ status: "error", database: "disconnected" });
-  }
+app.use(express.json({ limit: "1mb" }));
+
+// =====================================================
+// API
+// =====================================================
+
+app.use("/api", createApiRouter(prisma, { isProduction }));
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "not_found", message: "Ruta API no encontrada." });
 });
 
-app.get("/api/board", async (_req, res) => {
-  const board = await prisma.board.findFirst({
-    orderBy: { name: "asc" },
-    include: {
-      columns: {
-        orderBy: { position: "asc" },
-        include: {
-          cards: {
-            where: { archived: false },
-            orderBy: { position: "asc" },
-            include: { assignee: { select: { id: true, name: true } } },
-          },
+// =====================================================
+// FRONTEND
+// =====================================================
+
+async function configurarFrontend() {
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import("vite");
+
+    vite = await createViteServer({
+      configFile: path.join(clientPath, "vite.config.ts"),
+      root: clientPath,
+      server: {
+        middlewareMode: true,
+        hmr: {
+          server: httpServer,
         },
       },
-    },
-  });
-
-  if (!board) {
-    res.status(404).json({
-      error: "board_not_found",
-      message: "No hay un tablero configurado. Ejecutá npm run db:seed.",
+      appType: "spa",
     });
+
+    app.use(vite.middlewares);
+
+    console.log("Frontend integrado mediante Vite middleware.");
+  } else {
+    app.use(express.static(distPath));
+
+    app.use((req, res, next) => {
+      if (
+        req.method === "GET" &&
+        req.accepts("html") &&
+        !req.path.startsWith("/api/")
+      ) {
+        res.sendFile(path.join(distPath, "index.html"));
+        return;
+      }
+
+      next();
+    });
+  }
+}
+
+// =====================================================
+// MANEJO DE ERRORES
+// =====================================================
+
+app.use((error, _req, res, _next) => {
+  if (res.headersSent) return;
+
+  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
+    res.status(400).json({ error: "invalid_json", message: "El cuerpo debe contener JSON válido." });
+    return;
+  }
+  if (error?.type === "entity.too.large") {
+    res.status(413).json({ error: "body_too_large", message: "El cuerpo supera el tamaño permitido." });
     return;
   }
 
-  res.json({
-    id: board.id,
-    name: board.name,
-    columns: board.columns.map((column) => ({
-      id: column.id,
-      name: column.name,
-      position: column.position,
-      cards: column.cards.map((card) => ({
-        id: card.id,
-        columnId: card.columnId,
-        title: card.title,
-        description: card.description,
-        priority: card.priority,
-        assigneeId: card.assigneeId,
-        assignee: card.assignee,
-        dueDate: card.dueDate?.toISOString().slice(0, 10) ?? null,
-        position: card.position,
-        archived: card.archived,
-      })),
-    })),
-  });
-});
+  if (error instanceof ApiError) {
+    res.status(error.status).json({ error: error.code, message: error.message });
+    return;
+  }
 
-app.use((error, _req, res, _next) => {
-  console.error("Unhandled API error:", error);
+  if (error?.code === "P2002") {
+    res.status(409).json({ error: "already_exists", message: "Ya existe un registro con esos datos." });
+    return;
+  }
+  if (error?.code === "P2025") {
+    res.status(404).json({ error: "not_found", message: "No se encontró el registro." });
+    return;
+  }
+  if (error?.code === "P2034") {
+    res.status(409).json({ error: "write_conflict", message: "La operación entró en conflicto. Intentá de nuevo." });
+    return;
+  }
+
+  console.error("Unhandled application error:", error);
   res.status(500).json({
     error: "internal_server_error",
     message: "Ocurrió un error interno.",
   });
 });
 
-const server = app.listen(port, () => {
-  console.log(`CRM API listening on http://localhost:${port}`);
-});
+// =====================================================
+// INICIO DEL SERVIDOR
+// =====================================================
 
-const shutdown = () => {
-  server.close(async () => {
+async function iniciarServidor() {
+  try {
+    await configurarFrontend();
+
+    httpServer.listen(port, () => {
+      console.log(`CRM disponible en http://localhost:${port}`);
+      console.log(`Entorno: ${isProduction ? "Producción" : "Desarrollo"}`);
+    });
+  } catch (error) {
+    console.error("Error al iniciar CRM:", error);
     await prisma.$disconnect();
+    process.exit(1);
+  }
+}
+
+// =====================================================
+// CIERRE SEGURO
+// =====================================================
+
+let cerrando = false;
+
+async function shutdown() {
+  if (cerrando) return;
+  cerrando = true;
+
+  console.log("\nCerrando CRM...");
+
+  try {
+    if (vite) {
+      await vite.close();
+    }
+
+    if (httpServer.listening) {
+      await new Promise((resolve) => {
+        httpServer.close(resolve);
+      });
+    }
+
+    await prisma.$disconnect();
+
+    console.log("CRM detenido correctamente.");
     process.exit(0);
-  });
-};
+  } catch (error) {
+    console.error("Error al cerrar CRM:", error);
+    process.exit(1);
+  }
+}
 
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
+
+iniciarServidor();

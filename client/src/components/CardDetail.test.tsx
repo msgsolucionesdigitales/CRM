@@ -11,8 +11,13 @@ const users: User[] = [
 
 const card: Card = {
   id: "k1",
+  storyNumber: 1,
+  storyCode: "PROY-01-HU-001",
   title: "Definir identidad visual",
   description: "Logo, paleta y tipografías",
+  asA: "Como equipo",
+  want: "Definir identidad visual",
+  soThat: "para tener una marca consistente",
   priority: "medium",
   assigneeId: "u1",
   dueDate: "2026-12-12",
@@ -23,8 +28,10 @@ describe("CardDetail", () => {
   it("prefills the fields with the card values", () => {
     render(<CardDetail card={card} users={users} onSave={vi.fn()} onClose={vi.fn()} />);
 
-    expect(screen.getByLabelText("Título")).toHaveValue(card.title);
-    expect(screen.getByLabelText("Descripción")).toHaveValue(card.description);
+    expect(screen.getByLabelText("Notas")).toHaveValue(card.description);
+    expect(screen.getByLabelText("Como")).toHaveValue(card.asA);
+    expect(screen.getByLabelText("Quiero")).toHaveValue(card.want);
+    expect(screen.getByLabelText("Para")).toHaveValue(card.soThat);
     expect(screen.getByLabelText("Prioridad")).toHaveValue("medium");
     expect(screen.getByLabelText("Asignado")).toHaveValue("u1");
     expect(screen.getByLabelText("Fecha límite")).toHaveValue("2026-12-12");
@@ -35,22 +42,22 @@ describe("CardDetail", () => {
     const user = userEvent.setup();
     render(<CardDetail card={card} users={users} onSave={onSave} onClose={vi.fn()} />);
 
-    await user.clear(screen.getByLabelText("Título"));
-    await user.type(screen.getByLabelText("Título"), "Nuevo título");
+    await user.clear(screen.getByLabelText("Quiero"));
+    await user.type(screen.getByLabelText("Quiero"), "Nuevo título");
     await user.selectOptions(screen.getByLabelText("Prioridad"), "high");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Nuevo título", priority: "high" }),
+      expect.objectContaining({ want: "Nuevo título", priority: "high" }),
     );
   });
 
-  it("disables Guardar when the title is empty", async () => {
+  it("disables Guardar when Quiero is empty", async () => {
     const user = userEvent.setup();
     render(<CardDetail card={card} users={users} onSave={vi.fn()} onClose={vi.fn()} />);
 
-    await user.clear(screen.getByLabelText("Título"));
+    await user.clear(screen.getByLabelText("Quiero"));
 
     expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
   });

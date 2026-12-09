@@ -1,80 +1,43 @@
-# CRM — Especificación de producto (v0.1)
+# CRM — Especificación de producto
 
-Documento de trabajo. Origen: pedido de Sofi (Tecnoros) del 03/12/2026.
-Estado: BORRADOR — pendiente de revisión y de confirmar los supuestos de la sección 8.
+## Objetivo
 
-## 1. Pedido original (verbatim)
+CRM interno para organizar el trabajo por proyectos, con tableros estilo Kanban e historias
+de usuario movibles. La pantalla general organiza proyectos; no muestra tareas sueltas.
 
-- "Que sea un CRM"
-- "historias de usuario / requerimientos"
-- "que se muevan las tarjetas"
-- "nada muy complicado"
-- "y yo como admin pueda poner las tareas"
-- "Que sea una mezcla entre Trello y Jira"
+## Flujo principal
 
-## 2. Objetivo
+1. El tablero general muestra los proyectos y el porcentaje completado de cada uno.
+2. El porcentaje se calcula como historias de usuario completadas / historias activas totales.
+   Un proyecto sin historias muestra 0%.
+3. Al abrir un proyecto, se ve su propio tablero y sus historias.
+4. Cada historia se mueve entre **Por hacer**, **En proceso** y **Completado**.
+5. Cada historia contiene el formato:
+   - **N.º H.U.**: automático y único dentro del proyecto (`PROY-01-HU-001`).
+   - **Como**: rol o persona que necesita algo.
+   - **Quiero**: acción o capacidad solicitada.
+   - **Para**: beneficio o resultado esperado.
+   - Además: prioridad, responsable y fecha límite.
 
-Sistema web interno para organizar el trabajo del equipo: un tablero Kanban donde el admin
-crea y asigna las tareas y el equipo las mueve según su avance. La mezcla pedida se traduce
-así: de Trello, el tablero visual con tarjetas arrastrables; de Jira, el detalle de tarea con
-estado, prioridad y responsable.
+## Roles
 
-## 3. Alcance v1
+- **Admin**: crea proyectos e historias, gestiona columnas y usuarios, y archiva historias.
+- **Miembro**: ve proyectos, mueve historias y edita su detalle.
+- El servidor aplica permisos; ocultar controles en el cliente no sustituye la autorización.
 
-- Login de usuarios del equipo (sin registro público: el admin crea las cuentas).
-- Roles: **Admin** (gestiona tareas, columnas y usuarios) y **Miembro** (trabaja el tablero).
-- Un tablero con columnas configurables por el admin (ej.: Pendiente / En curso / Listo).
-- Tarjetas con: título, descripción, prioridad, asignado y fecha límite.
-- Drag & drop de tarjetas entre columnas, persistido en base de datos.
-- Detalle de tarjeta editable.
-- UI en español, responsive (se usa también desde el celular).
+## Modelo de dominio
 
-## 4. Fuera de alcance v1 (a confirmar)
+- Un proyecto tiene un identificador de proyecto, nombre, descripción y exactamente un tablero.
+- Un tablero pertenece a un único proyecto y contiene columnas.
+- Una historia pertenece a un proyecto y a una columna de su tablero. Su número se genera de
+  forma segura y secuencial dentro del proyecto.
+- El progreso cuenta historias no archivadas; solo las ubicadas en una columna con etapa
+  `Completado` cuentan como completas.
+- Las historias existentes se conservan al migrar: título pasa a **Quiero**, descripción
+  pasa a **Para**, y **Como** queda vacío para completar después.
 
-- Módulo CRM de clientes / leads / pipeline de ventas (ver pregunta abierta 1).
-- Comentarios, adjuntos, notificaciones, historial de actividad y reportes.
-- Multi-organización (varias empresas en la misma instalación).
+## Fuera de alcance
 
-## 5. Historias de usuario
-
-| #  | Rol     | Historia                                                                 | Criterio de aceptación (resumen)                                                        |
-|----|---------|--------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| S1 | Admin   | Crear una tarea con título, descripción, prioridad, asignado y fecha     | La tarea aparece en la primera columna y la ven todos los usuarios                       |
-| S2 | Admin   | Asignar una tarea a un miembro                                           | El asignado se muestra en la tarjeta                                                    |
-| S3 | Admin   | Crear, renombrar y ordenar columnas                                      | Las columnas se reflejan para todos los usuarios                                        |
-| S4 | Admin   | Archivar una tarea                                                       | La tarea desaparece del tablero sin borrarse de la base                                 |
-| S5 | Miembro | Ver el tablero completo con todas las tareas y su estado                 | Cada columna muestra sus tarjetas en el orden definido                                  |
-| S6 | Miembro | Mover una tarjeta entre columnas con drag & drop                         | Al soltar se persiste; se mantiene tras recargar y el resto la ve actualizada           |
-| S7 | Miembro | Abrir el detalle de una tarjeta y editarlo                               | Los cambios se guardan y se reflejan en la tarjeta del tablero                          |
-| S8 | Admin   | Gestionar las cuentas del equipo (crear usuarios, asignar rol)           | Un usuario nuevo puede iniciar sesión; un desactivado no                              |
-
-## 6. Modelo de datos (borrador)
-
-- **User**: id, name, email, password_hash, role (`admin` | `member`), active, created_at
-- **Board**: id, name
-- **Column**: id, board_id, name, position
-- **Card**: id, column_id, title, description, priority (`low` | `medium` | `high`),
-  assignee_id?, due_date?, position, archived, created_by, updated_by, created_at, updated_at
-
-## 7. Reglas de negocio
-
-- Solo el admin crea y archiva tarjetas, y crea/renombra columnas.
-- Los miembros pueden mover tarjetas y editar el detalle (confirmar en pregunta abierta 2).
-- El orden de las tarjetas dentro de una columna se persiste.
-
-## 8. Requerimientos no funcionales (v1)
-
-- Contraseñas hasheadas; sesión con cookie httpOnly; HTTPS en producción.
-- Auditoría mínima: quién creó y quién movió cada tarjeta (`created_by` / `updated_by`).
-- Drag & drop fluido con persistencia inmediata; sin recarga de página.
-- Deploy: a definir (stack B: SPA React estática + API Node/Express + Postgres gestionado).
-
-## 9. Preguntas abiertas
-
-1. **¿"CRM" es literal?** Sofi dijo "que sea un CRM", pero todo lo demás describe gestión de
-   tareas estilo Trello/Jira. Supuesto v1: tablero de tareas del equipo, sin clientes. Si
-   también quieren clientes/leads, es otro módulo y cambia el alcance.
-2. ¿Los miembros pueden crear tareas, o solo mover y editar las asignadas?
-3. ¿Notificaciones (email / WhatsApp) al asignar o mover una tarjeta?
-4. ¿Cuántos usuarios y cuántos tableros se esperan?
-5. ¿Fechas límite y prioridad entran en v1, o algo más simple?
+- Clientes, leads y pipeline de ventas.
+- Comentarios, adjuntos, notificaciones e historial de actividad.
+- Multi-organización.

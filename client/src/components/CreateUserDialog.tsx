@@ -23,10 +23,12 @@ export function CreateUserDialog({
   onCreate,
   onClose,
 }: {
-  onCreate: (draft: UserDraft) => void;
+  onCreate: (draft: UserDraft) => Promise<void>;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<UserDraft>(emptyDraft);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const id = useId();
   const nameId = `${id}-name`;
   const emailId = `${id}-email`;
@@ -44,7 +46,7 @@ export function CreateUserDialog({
   const canCreate =
     draft.name.trim().length > 0 &&
     draft.email.trim().length > 0 &&
-    draft.password.trim().length > 0;
+    draft.password.length >= 10;
 
   return (
     <div
@@ -102,6 +104,8 @@ export function CreateUserDialog({
             <input
               id={passwordId}
               type="password"
+              minLength={10}
+              autoComplete="new-password"
               value={draft.password}
               onChange={(event) => setDraft({ ...draft, password: event.target.value })}
               className={inputClass}
@@ -124,7 +128,9 @@ export function CreateUserDialog({
               ))}
             </select>
           </div>
+          <p className="text-xs text-zinc-500">Usá al menos 10 caracteres.</p>
         </div>
+        {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
         <footer className="mt-5 flex justify-end gap-2">
           <button
             type="button"
@@ -135,14 +141,22 @@ export function CreateUserDialog({
           </button>
           <button
             type="button"
-            disabled={!canCreate}
-            onClick={() =>
-              onCreate({
+            disabled={!canCreate || submitting}
+            onClick={async () => {
+              setSubmitting(true);
+              setError(null);
+              try {
+                await onCreate({
                 ...draft,
                 name: draft.name.trim(),
                 email: draft.email.trim(),
-              })
-            }
+                });
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : "No se pudo crear el usuario.");
+              } finally {
+                setSubmitting(false);
+              }
+            }}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Crear

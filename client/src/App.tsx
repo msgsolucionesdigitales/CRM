@@ -1,55 +1,182 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { AuthView } from "./components/AuthView";
 import { BoardView } from "./components/BoardView";
 import type { UserDraft } from "./components/CreateUserDialog";
+import { ProjectsView } from "./components/ProjectsView";
 import { UsersView } from "./components/UsersView";
-import { users as mockUsers } from "./data/mock";
-import type { Role, User } from "./types";
+import { apiRequest, ApiRequestError } from "./lib/api";
+import type { Project, Role, User } from "./types";
 
-const USERS_KEY = "crm-users-v1";
-
-type View = "board" | "users";
-
-function loadUsers(): User[] {
-  try {
-    const raw = localStorage.getItem(USERS_KEY);
-    if (raw) return JSON.parse(raw) as User[];
-  } catch {
-    // corrupted storage: fall back to the mock users
-  }
-  return mockUsers;
-}
+type View = "projects" | "users";
+type AuthState = "loading" | "setup" | "signed-out" | "signed-in" | "unavailable";
 
 export default function App() {
-  const [view, setView] = useState<View>("board");
-  const [users, setUsers] = useState<User[]>(loadUsers);
+  const [view, setView] = useState<View>("projects");
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [authState, setAuthState] = useState<AuthState>("loading");
+  const [user, setUser] = useState<User | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [usersRetryCount, setUsersRetryCount] = useState(0);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    } catch {
-      // storage unavailable: ignore during the mock stage
-    }
-  }, [users]);
+    let cancelled = false;
 
-  function handleCreateUser(draft: UserDraft) {
-    // The password is only collected for the future API call; the mock never stores it.
-    setUsers((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        name: draft.name,
-        email: draft.email,
-        role: draft.role,
-        active: true,
-      },
-    ]);
+    async function checkSession() {
+      setAuthState("loading");
+      setStartupError(null);
+      try {
+        const status = await apiRequest<{ setupRequired: boolean }>("/api/auth/setup-status");
+        if (status.setupRequired) {
+          if (!cancelled) setAuthState("setup");
+          return;
+        }
+
+        try {
+          const result = await apiRequest<{ user: User }>("/api/auth/me");
+          if (!cancelled) {
+            setUser(result.user);
+            setAuthState("signed-in");
+          }
+        } catch (error) {
+          if (error instanceof ApiRequestError && error.status === 401) {
+            if (!cancelled) {
+              setUser(null);
+              setAuthState("signed-out");
+            }
+            return;
+          }
+          throw error;
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setStartupError(error instanceof Error ? error.message : "No se pudo conectar con el servidor.");
+          setAuthState("unavailable");
+        }
+      }
+    }
+
+    void checkSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [retryCount]);
+
+  useEffect(() => {
+    if (!user || authState !== "signed-in") return;
+    let cancelled = false;
+    apiRequest<User[]>("/api/users")
+      .then((loadedUsers) => {
+        if (!cancelled) setUsers(loadedUsers);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          if (error instanceof ApiRequestError && error.status === 401) {
+            setUser(null);
+            setAuthState("signed-out");
+          } else {
+            setUsersError(error instanceof Error ? error.message : "No se pudo cargar el equipo.");
+          }
+        }
+      })
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authState, user, usersRetryCount]);
+
+  async function handleCreateUser(draft: UserDraft) {
+    try {
+      const created = await apiRequest<User>("/api/users", { method: "POST", body: draft });
+      setUsers((previous) => [...previous, created]);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) handleExpiredSession();
+      throw error;
+    }
   }
 
-  function handleUpdateUser(userId: string, patch: { role?: Role; active?: boolean }) {
-    setUsers((prev) =>
-      prev.map((user) => (user.id === userId ? { ...user, ...patch } : user)),
+  async function handleUpdateUser(userId: string, patch: { role?: Role; active?: boolean }) {
+    try {
+      const updated = await apiRequest<User>(`/api/users/${userId}`, { method: "PATCH", body: patch });
+      setUsers((previous) => previous.map((item) => item.id === updated.id ? updated : item));
+      if (userId === user?.id) {
+        if (!updated.active) {
+          handleExpiredSession();
+        } else {
+          setUser(updated);
+          if (updated.role !== "admin") {
+            setView("projects");
+            setSelectedProject(null);
+          }
+        }
+      }
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) handleExpiredSession();
+      throw error;
+    }
+  }
+
+  const handleExpiredSession = useCallback(() => {
+    setUser(null);
+    setUsers([]);
+    setView("projects");
+    setSelectedProject(null);
+    setAuthState("signed-out");
+  }, []);
+
+  async function handleLogout() {
+    setLogoutError(null);
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      setUsers([]);
+      setView("projects");
+      setSelectedProject(null);
+      setAuthState("signed-out");
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "No se pudo cerrar la sesión.");
+    }
+  }
+
+  if (authState === "loading") {
+    return <main className="grid min-h-screen place-items-center bg-zinc-100 text-sm text-zinc-500">Conectando…</main>;
+  }
+
+  if (authState === "setup" || authState === "signed-out") {
+    return (
+      <AuthView
+        setupRequired={authState === "setup"}
+        onAuthenticated={(authenticatedUser) => {
+          setUsers([]);
+          setUsersError(null);
+          setUser(authenticatedUser);
+          setAuthState("signed-in");
+        }}
+      />
     );
   }
+
+  if (authState === "unavailable") {
+    return (
+      <main className="grid min-h-screen place-items-center bg-zinc-100 p-4">
+        <div role="alert" className="max-w-md rounded-xl border border-red-200 bg-white p-5 text-sm text-red-800">
+          <p>No se pudo iniciar el CRM: {startupError}</p>
+          <button
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+            className="mt-3 rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800"
+          >
+            Reintentar
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) return null;
 
   return (
     <div className="min-h-screen bg-zinc-100">
@@ -66,39 +193,73 @@ export default function App() {
             <nav className="ml-6 flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setView("board")}
+                onClick={() => {
+                  setView("projects");
+                  setSelectedProject(null);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                  view === "board"
-                    ? "bg-zinc-100 text-zinc-900"
-                    : "text-zinc-500 hover:text-zinc-800"
+                  view === "projects" ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:text-zinc-800"
                 }`}
               >
-                Tablero
+                Proyectos
               </button>
-              <button
-                type="button"
-                onClick={() => setView("users")}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                  view === "users"
-                    ? "bg-zinc-100 text-zinc-900"
-                    : "text-zinc-500 hover:text-zinc-800"
-                }`}
-              >
-                Usuarios
-              </button>
+              {user.role === "admin" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProject(null);
+                    setView("users");
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                    view === "users" ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:text-zinc-800"
+                  }`}
+                >
+                  Usuarios
+                </button>
+              ) : null}
             </nav>
           </div>
-          <div className="flex items-center gap-2 text-xs text-zinc-500">
-            <span className="grid size-7 place-items-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
-              SO
-            </span>
-            <span>Sofi · Admin</span>
+          <div className="flex items-center gap-3 text-xs text-zinc-500">
+            <span>{user.name} · {user.role === "admin" ? "Admin" : "Miembro"}</span>
+            {logoutError ? <span role="alert" className="text-red-700">{logoutError}</span> : null}
+            <button type="button" onClick={() => void handleLogout()} className="font-medium hover:text-zinc-900">
+              Salir
+            </button>
           </div>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6">
-        {view === "board" ? (
-          <BoardView users={users} />
+        {view === "projects" && selectedProject ? (
+          <BoardView
+            key={selectedProject.id}
+            projectId={selectedProject.id}
+            users={users}
+            currentUser={user}
+            onBack={() => setSelectedProject(null)}
+            onUnauthenticated={handleExpiredSession}
+          />
+        ) : view === "projects" ? (
+          <ProjectsView
+            role={user.role}
+            onOpenProject={setSelectedProject}
+            onUnauthenticated={handleExpiredSession}
+          />
+        ) : users.length === 0 && !usersError ? (
+          <p role="status" className="text-sm text-zinc-500">Cargando usuarios…</p>
+        ) : usersError ? (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <p>{usersError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setUsersError(null);
+                setUsersRetryCount((count) => count + 1);
+              }}
+              className="mt-2 font-semibold underline"
+            >
+              Reintentar
+            </button>
+          </div>
         ) : (
           <UsersView users={users} onCreateUser={handleCreateUser} onUpdateUser={handleUpdateUser} />
         )}

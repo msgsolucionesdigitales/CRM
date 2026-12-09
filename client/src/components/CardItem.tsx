@@ -18,10 +18,12 @@ function formatDueDate(iso: string) {
 export function CardItem({
   card,
   assignee,
+  assigneeName,
   onOpen,
 }: {
   card: Card;
   assignee?: User;
+  assigneeName?: string;
   onOpen?: (cardId: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -38,6 +40,7 @@ export function CardItem({
         isDragging ? "opacity-40" : ""
       }`}
     >
+      <p className="mb-1 text-[11px] font-semibold text-indigo-600">{card.storyCode}</p>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium text-zinc-800">{card.title}</p>
         <span
@@ -53,12 +56,12 @@ export function CardItem({
         <span className="text-[11px] text-zinc-400">
           {card.dueDate ? `Vence ${formatDueDate(card.dueDate)}` : "Sin fecha"}
         </span>
-        {assignee ? (
+        {assignee || assigneeName ? (
           <span
-            title={assignee.name}
+            title={assignee?.name ?? assigneeName}
             className="grid size-6 place-items-center rounded-full bg-indigo-600 text-[10px] font-bold text-white"
           >
-            {assignee.name.slice(0, 2).toUpperCase()}
+            {(assignee?.name ?? assigneeName ?? "").slice(0, 2).toUpperCase()}
           </span>
         ) : null}
       </footer>

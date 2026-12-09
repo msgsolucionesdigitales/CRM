@@ -6,19 +6,28 @@ export const users: User[] = [
   { id: "u3", name: "Marco", email: "marco@tecnoros.ar", role: "member", active: true },
 ];
 
-// Mirrors GET /api/board (see docs/api.md) until the API exists.
+// Mirrors GET /api/projects/:id/board for component and browser tests.
 export const mockBoard: Board = {
   id: "b1",
-  name: "Equipo Tecnoros",
+  name: "Proyecto de prueba",
+  projectId: "p1",
+  projectCode: "PROY-01",
+  projectName: "Proyecto de prueba",
   columns: [
     {
       id: "c1",
-      name: "Pendiente",
+      name: "Por hacer",
+      stage: "todo",
       cards: [
         {
           id: "k1",
+          storyNumber: 1,
+          storyCode: "PROY-01-HU-001",
           title: "Definir identidad visual",
           description: "Logo, paleta y tipografías para la marca",
+          asA: "Como equipo",
+          want: "Definir identidad visual",
+          soThat: "para tener una marca consistente",
           priority: "medium",
           assigneeId: "u3",
           dueDate: "2026-12-12",
@@ -26,8 +35,13 @@ export const mockBoard: Board = {
         },
         {
           id: "k2",
+          storyNumber: 2,
+          storyCode: "PROY-01-HU-002",
           title: "Presupuesto para cliente nuevo",
           description: "Armar propuesta de landing + campaña",
+          asA: "Como equipo",
+          want: "Armar una propuesta",
+          soThat: "para presentar el presupuesto",
           priority: "high",
           assigneeId: "u1",
           dueDate: "2026-12-10",
@@ -37,12 +51,18 @@ export const mockBoard: Board = {
     },
     {
       id: "c2",
-      name: "En curso",
+      name: "En proceso",
+      stage: "in_progress",
       cards: [
         {
           id: "k3",
+          storyNumber: 3,
+          storyCode: "PROY-01-HU-003",
           title: "Campaña de Instagram",
           description: "Contenido de diciembre: 8 piezas",
+          asA: "Como equipo",
+          want: "Publicar una campaña",
+          soThat: "para llegar a nuevos clientes",
           priority: "medium",
           assigneeId: "u2",
           dueDate: "2026-12-15",
@@ -50,8 +70,13 @@ export const mockBoard: Board = {
         },
         {
           id: "k4",
+          storyNumber: 4,
+          storyCode: "PROY-01-HU-004",
           title: "Migrar hosting del sitio",
           description: "Pasar el sitio de la agencia al servidor nuevo",
+          asA: "Como administrador",
+          want: "Migrar el hosting",
+          soThat: "para mejorar la disponibilidad",
           priority: "low",
           assigneeId: "u2",
           dueDate: null,
@@ -61,12 +86,18 @@ export const mockBoard: Board = {
     },
     {
       id: "c3",
-      name: "Listo",
+      name: "Completado",
+      stage: "done",
       cards: [
         {
           id: "k5",
+          storyNumber: 5,
+          storyCode: "PROY-01-HU-005",
           title: "Reunión con cliente Tecnoros",
           description: "Relevamiento inicial de requerimientos",
+          asA: "Como equipo",
+          want: "Relevar requerimientos",
+          soThat: "para acordar el alcance",
           priority: "low",
           assigneeId: "u1",
           dueDate: null,

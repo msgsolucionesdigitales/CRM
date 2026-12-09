@@ -9,13 +9,28 @@ export function UsersView({
   onUpdateUser,
 }: {
   users: User[];
-  onCreateUser: (draft: UserDraft) => void;
-  onUpdateUser: (userId: string, patch: { role?: Role; active?: boolean }) => void;
+  onCreateUser: (draft: UserDraft) => Promise<void>;
+  onUpdateUser: (userId: string, patch: { role?: Role; active?: boolean }) => Promise<void>;
 }) {
   const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function updateUser(userId: string, patch: { role?: Role; active?: boolean }) {
+    setError(null);
+    try {
+      await onUpdateUser(userId, patch);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "No se pudo actualizar el usuario.");
+    }
+  }
 
   return (
     <div>
+      {error ? (
+        <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {error}
+        </p>
+      ) : null}
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-zinc-700">Equipo ({users.length})</h2>
         <button
@@ -46,7 +61,7 @@ export function UsersView({
                     aria-label={`Rol de ${user.name}`}
                     value={user.role}
                     onChange={(event) =>
-                      onUpdateUser(user.id, { role: event.target.value as Role })
+                      void updateUser(user.id, { role: event.target.value as Role })
                     }
                     className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-sm outline-none focus:border-indigo-500"
                   >
@@ -70,7 +85,7 @@ export function UsersView({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onUpdateUser(user.id, { active: !user.active })}
+                      onClick={() => void updateUser(user.id, { active: !user.active })}
                       className="rounded-lg px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700"
                     >
                       {user.active ? "Desactivar" : "Activar"}
@@ -84,8 +99,8 @@ export function UsersView({
       </div>
       {creating ? (
         <CreateUserDialog
-          onCreate={(draft) => {
-            onCreateUser(draft);
+          onCreate={async (draft) => {
+            await onCreateUser(draft);
             setCreating(false);
           }}
           onClose={() => setCreating(false)}

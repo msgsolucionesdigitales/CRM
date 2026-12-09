@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 function columnTitles(page: Page) {
   return page.locator("section h2");
@@ -6,6 +6,7 @@ function columnTitles(page: Page) {
 
 test("creates a column at the end of the board and it survives a reload", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
 
   await page.getByRole("button", { name: "Añadir columna" }).click();
   await page.getByLabel("Nombre de la nueva columna").fill("Bloqueado");
@@ -15,13 +16,15 @@ test("creates a column at the end of the board and it survives a reload", async 
   await expect(columnTitles(page).nth(3)).toHaveText("Bloqueado");
 
   await page.reload();
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
   await expect(page.getByRole("heading", { name: "Bloqueado" })).toBeVisible();
 });
 
 test("renames a column and the change survives a reload", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
 
-  await page.getByRole("button", { name: "Pendiente", exact: true }).click();
+  await page.getByRole("button", { name: "Por hacer", exact: true }).click();
   const input = page.getByLabel("Nombre de la columna");
   await expect(input).toBeVisible();
   await input.fill("Por hacer");
@@ -30,6 +33,7 @@ test("renames a column and the change survives a reload", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Por hacer" })).toBeVisible();
 
   await page.reload();
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
   await expect(page.getByRole("heading", { name: "Por hacer" })).toBeVisible();
 });
 
@@ -37,9 +41,10 @@ test("reorders columns by dragging the header grip and the order survives a relo
   page,
 }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
 
-  const handle = page.getByRole("button", { name: "Mover columna Listo" });
-  const target = page.getByRole("heading", { name: "Pendiente" });
+  const handle = page.getByRole("button", { name: "Mover columna Completado" });
+  const target = page.getByRole("heading", { name: "Por hacer" });
   const handleBox = await handle.boundingBox();
   const targetBox = await target.boundingBox();
   if (!handleBox || !targetBox) throw new Error("column not visible");
@@ -50,10 +55,11 @@ test("reorders columns by dragging the header grip and the order survives a relo
   await page.mouse.move(targetBox.x + 40, targetBox.y + 60, { steps: 20 });
   await page.mouse.up();
 
-  await expect(columnTitles(page).nth(0)).toHaveText("Listo");
-  await expect(columnTitles(page).nth(1)).toHaveText("Pendiente");
+  await expect(columnTitles(page).nth(0)).toHaveText("Completado");
+  await expect(columnTitles(page).nth(1)).toHaveText("Por hacer");
 
   await page.reload();
-  await expect(columnTitles(page).nth(0)).toHaveText("Listo");
-  await expect(columnTitles(page).nth(1)).toHaveText("Pendiente");
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
+  await expect(columnTitles(page).nth(0)).toHaveText("Completado");
+  await expect(columnTitles(page).nth(1)).toHaveText("Por hacer");
 });

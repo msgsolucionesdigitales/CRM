@@ -10,13 +10,16 @@ const users: User[] = [
 ];
 
 describe("CreateCardDialog", () => {
-  it("disables Crear until a title is typed", async () => {
+  it("requires all three user-story fields before creating", async () => {
     const user = userEvent.setup();
     render(<CreateCardDialog users={users} onCreate={vi.fn()} onClose={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: "Crear" })).toBeDisabled();
 
-    await user.type(screen.getByLabelText("Título"), "Nueva tarea");
+    await user.type(screen.getByLabelText("Como"), "Como administrador");
+    await user.type(screen.getByLabelText("Quiero"), "crear una tarea");
+    expect(screen.getByRole("button", { name: "Crear" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Para"), "para organizar el trabajo");
 
     expect(screen.getByRole("button", { name: "Crear" })).toBeEnabled();
   });
@@ -26,14 +29,18 @@ describe("CreateCardDialog", () => {
     const user = userEvent.setup();
     render(<CreateCardDialog users={users} onCreate={onCreate} onClose={vi.fn()} />);
 
-    await user.type(screen.getByLabelText("Título"), "Preparar propuesta");
+    await user.type(screen.getByLabelText("Como"), "Como vendedor");
+    await user.type(screen.getByLabelText("Quiero"), "Preparar propuesta");
+    await user.type(screen.getByLabelText("Para"), "para responder al cliente");
     await user.selectOptions(screen.getByLabelText("Prioridad"), "high");
     await user.click(screen.getByRole("button", { name: "Crear" }));
 
     expect(onCreate).toHaveBeenCalledTimes(1);
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Preparar propuesta",
+        asA: "Como vendedor",
+        want: "Preparar propuesta",
+        soThat: "para responder al cliente",
         priority: "high",
         assigneeId: null,
         dueDate: null,

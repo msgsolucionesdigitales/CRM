@@ -8,17 +8,20 @@ import { CardItem } from "./CardItem";
 export function ColumnView({
   column,
   users,
+  canManageColumns,
   onOpenCard,
   onRename,
 }: {
   column: Column;
   users: User[];
+  canManageColumns: boolean;
   onOpenCard: (cardId: string) => void;
   onRename: (columnId: string, name: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
     data: { type: "column" },
+    disabled: !canManageColumns,
   });
   const { active, over } = useDndContext();
   const draggingColumn = active?.data.current?.type === "column";
@@ -64,15 +67,17 @@ export function ColumnView({
       }`}
     >
       <header className="mb-2 flex items-center gap-2 px-1">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label={`Mover columna ${column.name}`}
-          className="cursor-grab rounded px-1 py-0.5 text-xs text-zinc-400 hover:bg-zinc-300/50 hover:text-zinc-600 active:cursor-grabbing"
-        >
-          ⠿
-        </button>
+        {canManageColumns ? (
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Mover columna ${column.name}`}
+            className="cursor-grab rounded px-1 py-0.5 text-xs text-zinc-400 hover:bg-zinc-300/50 hover:text-zinc-600 active:cursor-grabbing"
+          >
+            ⠿
+          </button>
+        ) : null}
         {editingName ? (
           <input
             autoFocus
@@ -88,9 +93,11 @@ export function ColumnView({
           />
         ) : (
           <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-700">
-            <button type="button" onClick={startRename} className="max-w-full truncate text-left">
-              {column.name}
-            </button>
+            {canManageColumns ? (
+              <button type="button" onClick={startRename} className="max-w-full truncate text-left">
+                {column.name}
+              </button>
+            ) : column.name}
           </h2>
         )}
         <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-zinc-500">
@@ -108,6 +115,7 @@ export function ColumnView({
               key={card.id}
               card={card}
               assignee={card.assigneeId ? usersById.get(card.assigneeId) : undefined}
+              assigneeName={card.assignee?.name}
               onOpen={onOpenCard}
             />
           ))}

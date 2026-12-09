@@ -1,20 +1,23 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 function pendienteSection(page: Page) {
   return page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Pendiente" }) });
+    .filter({ has: page.getByRole("heading", { name: "Por hacer" }) });
 }
 
-test("creates a task in the first column and it survives a reload", async ({ page }) => {
+test("creates a user story in the first column and it survives a reload", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
 
-  await page.getByRole("button", { name: "Nueva tarea" }).click();
+  await page.getByRole("button", { name: "Nueva historia" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel("Título").fill("Preparar propuesta");
-  await dialog.getByLabel("Descripción").fill("Landing + campaña para cliente nuevo");
+  await dialog.getByLabel("Como").fill("Como vendedor");
+  await dialog.getByLabel("Quiero").fill("Preparar propuesta");
+  await dialog.getByLabel("Para").fill("responder al cliente");
+  await dialog.getByLabel("Notas").fill("Landing + campaña para cliente nuevo");
   await dialog.getByRole("button", { name: "Crear" }).click();
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -23,6 +26,7 @@ test("creates a task in the first column and it survives a reload", async ({ pag
   ).toBeVisible();
 
   await page.reload();
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
   await expect(
     pendienteSection(page).getByRole("button", { name: /Preparar propuesta/ }),
   ).toBeVisible();
@@ -30,10 +34,12 @@ test("creates a task in the first column and it survives a reload", async ({ pag
 
 test("assigns the new task to a member and the assignee shows on the card", async ({ page }) => {
   await page.goto("/");
-
-  await page.getByRole("button", { name: "Nueva tarea" }).click();
+  await page.getByRole("button", { name: /Proyecto de prueba/ }).click();
+  await page.getByRole("button", { name: "Nueva historia" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Título").fill("Revisar campaña");
+  await dialog.getByLabel("Como").fill("Como responsable de marketing");
+  await dialog.getByLabel("Quiero").fill("Revisar campaña");
+  await dialog.getByLabel("Para").fill("para corregir errores");
   await dialog.getByLabel("Asignado").selectOption("u2");
   await dialog.getByRole("button", { name: "Crear" }).click();
 
