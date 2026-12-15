@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
 import { ApiError, createApiRouter } from "./api.js";
+import { createPasswordResetMailer } from "./mail.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,7 +32,10 @@ app.use(express.json({ limit: "1mb" }));
 // API
 // =====================================================
 
-app.use("/api", createApiRouter(prisma, { isProduction }));
+app.use("/api", createApiRouter(prisma, {
+  isProduction,
+  sendPasswordResetEmail: createPasswordResetMailer(),
+}));
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "not_found", message: "Ruta API no encontrada." });
 });

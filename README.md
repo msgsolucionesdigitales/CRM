@@ -37,6 +37,10 @@ En desarrollo, el primer acceso local crea el administrador inicial (mínimo 10 
 En producción, configura `ADMIN_NAME`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el entorno antes
 de ejecutar el seed; la ruta de configuración inicial está deshabilitada.
 
+Para recuperar contraseñas en producción, configura `RESEND_API_KEY`, `EMAIL_FROM` (un remitente
+verificado en Resend) y `APP_URL` en el servicio de Render. Aplicá las migraciones pendientes
+con `npm run db:deploy -w server` después de desplegar cambios de esquema.
+
 Levantá la aplicación desde la raíz:
 
 ```bash

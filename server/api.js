@@ -217,7 +217,13 @@ function createSessionRecord(prisma, userId) {
   }).then(() => token);
 }
 
-export function createApiRouter(prisma, { isProduction }) {
+export function createApiRouter(prisma, {
+  isProduction,
+  appUrl = process.env.APP_URL,
+  sendPasswordResetEmail = async () => {
+    throw new Error("El envío de correo para recuperación no está configurado.");
+  },
+}) {
   const router = Router();
   const requireAuth = createAuthMiddleware(prisma, isProduction);
 
@@ -303,6 +309,83 @@ export function createApiRouter(prisma, { isProduction }) {
     const token = await createSessionRecord(prisma, user.id);
     setSessionCookie(res, token, isProduction);
     res.json({ user: publicUser(user) });
+  });
+
+  router.post("/auth/forgot-password", async (req, res) => {
+    assertObject(req.body);
+    assertKeys(req.body, ["email"]);
+    const email = validateEmail(req.body.email);
+    const attemptKey = `password-reset:${loginRateLimitKey(req)}`;
+    if (!checkLoginLimit(attemptKey)) {
+      throw new ApiError(429, "too_many_attempts", "Demasiadas solicitudes. Intentá de nuevo más tarde.");
+    }
+    recordLoginFailure(attemptKey);
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user?.active) {
+      const token = newSessionToken();
+      const tokenHash = hashSessionToken(token);
+      await prisma.passwordReset.deleteMany({ where: { userId: user.id } });
+      await prisma.passwordReset.create({
+        data: {
+          tokenHash,
+          userId: user.id,
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+
+      try {
+        if (!appUrl?.trim()) throw new Error("APP_URL no está configurado.");
+        const resetUrl = new URL("/", appUrl);
+        resetUrl.searchParams.set("resetToken", token);
+        await sendPasswordResetEmail({ email: user.email, resetUrl: resetUrl.toString() });
+      } catch (error) {
+        await prisma.passwordReset.deleteMany({ where: { tokenHash } });
+        console.error("Password reset email delivery failed:", error);
+      }
+    }
+
+    res.status(202).json({
+      message: "Si existe una cuenta activa con ese email, recibirá instrucciones para recuperar la contraseña.",
+    });
+  });
+
+  router.post("/auth/reset-password", async (req, res) => {
+    assertObject(req.body);
+    assertKeys(req.body, ["token", "password"]);
+    if (typeof req.body.token !== "string" || req.body.token.length < 20 || req.body.token.length > 200) {
+      throw new ApiError(400, "invalid_reset_token", "El enlace de recuperación no es válido o venció.");
+    }
+    const password = validatePassword(req.body.password);
+    const attemptKey = `password-reset-complete:${loginRateLimitKey(req)}`;
+    if (!checkLoginLimit(attemptKey)) {
+      throw new ApiError(429, "too_many_attempts", "Demasiados intentos. Intentá de nuevo más tarde.");
+    }
+    recordLoginFailure(attemptKey);
+    const tokenHash = hashSessionToken(req.body.token);
+    const existing = await prisma.passwordReset.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    });
+    if (!existing || existing.expiresAt <= new Date() || !existing.user.active) {
+      throw new ApiError(400, "invalid_reset_token", "El enlace de recuperación no es válido o venció.");
+    }
+    const passwordHash = await hashPassword(password);
+
+    await prisma.$transaction(async (tx) => {
+      const record = await tx.passwordReset.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
+      if (!record || record.expiresAt <= new Date() || !record.user.active) {
+        throw new ApiError(400, "invalid_reset_token", "El enlace de recuperación no es válido o venció.");
+      }
+      await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
+      await tx.passwordReset.deleteMany({ where: { userId: record.userId } });
+      await tx.session.deleteMany({ where: { userId: record.userId } });
+    }, { isolationLevel: "Serializable" });
+
+    res.json({ message: "La contraseña se actualizó. Ya podés iniciar sesión." });
   });
 
   router.post("/auth/logout", async (req, res) => {
@@ -439,9 +522,10 @@ export function createApiRouter(prisma, { isProduction }) {
   router.patch("/users/:id", requireAdmin, async (req, res) => {
     const id = validateUuid(req.params.id, "El usuario");
     assertObject(req.body);
-    assertKeys(req.body, ["name", "role", "active", "password"]);
+    assertKeys(req.body, ["name", "email", "role", "active", "password"]);
     const data = {};
     if (Object.hasOwn(req.body, "name")) data.name = requiredString(req.body.name, "El nombre", 120);
+    if (Object.hasOwn(req.body, "email")) data.email = validateEmail(req.body.email);
     if (Object.hasOwn(req.body, "role")) {
       if (req.body.role !== "admin" && req.body.role !== "member") {
         throw new ApiError(400, "invalid_role", "El rol no es válido.");
@@ -485,6 +569,9 @@ export function createApiRouter(prisma, { isProduction }) {
       });
       if (data.passwordHash || data.active === false) {
         await tx.session.deleteMany({ where: { userId: id } });
+      }
+      if (data.passwordHash || data.email || data.active === false) {
+        await tx.passwordReset.deleteMany({ where: { userId: id } });
       }
       return updated;
     }, { isolationLevel: "Serializable" });

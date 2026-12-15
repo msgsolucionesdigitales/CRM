@@ -34,9 +34,10 @@ model User {
   active        Boolean   @default(true)
   createdAt     DateTime  @default(now()) @map("created_at")
   sessions      Session[]
-  assignedCards Card[]    @relation("CardAssignee")
-  createdCards  Card[]    @relation("CardCreator")
-  updatedCards  Card[]    @relation("CardUpdater")
+  passwordResets PasswordReset[]
+  assignedCards  Card[]            @relation("CardAssignee")
+  createdCards   Card[]             @relation("CardCreator")
+  updatedCards   Card[]             @relation("CardUpdater")
 
   @@map("users")
 }
@@ -52,6 +53,19 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_resets")
 }
 
 model Board {

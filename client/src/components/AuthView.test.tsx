@@ -22,6 +22,7 @@ function apiResponse(body: unknown, status = 200) {
 describe("AuthView", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    window.history.replaceState({}, "", "/");
   });
 
   it("logs in and passes the authenticated user to the app", async () => {
@@ -63,5 +64,44 @@ describe("AuthView", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/setup", expect.objectContaining({
       method: "POST",
     }));
+  });
+
+  it("requests password recovery without exposing whether the account exists", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(apiResponse({
+      message: "Si existe una cuenta activa con ese email, recibirá instrucciones para recuperar la contraseña.",
+    }, 202));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+
+    render(<AuthView setupRequired={false} onAuthenticated={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "¿Olvidaste tu contraseña?" }));
+    await user.type(screen.getByLabelText("Email"), admin.email);
+    await user.click(screen.getByRole("button", { name: "Enviar instrucciones" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Si existe una cuenta activa");
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/forgot-password", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ email: admin.email }),
+    }));
+  });
+
+  it("submits a new password from a recovery link", async () => {
+    window.history.replaceState({}, "", "/?resetToken=one-time-token");
+    const fetchMock = vi.fn().mockResolvedValue(apiResponse({
+      message: "La contraseña se actualizó. Ya podés iniciar sesión.",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+
+    render(<AuthView setupRequired={false} onAuthenticated={vi.fn()} />);
+    await user.type(screen.getByLabelText("Contraseña"), "new secure password");
+    await user.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/reset-password", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ token: "one-time-token", password: "new secure password" }),
+    }));
+    expect(await screen.findByText("Iniciar sesión")).toBeVisible();
+    expect(await screen.findByRole("status")).toHaveTextContent("La contraseña se actualizó");
   });
 });

@@ -1,4 +1,5 @@
 export type Role = "admin" | "member";
+export type UserPatch = { name?: string; email?: string; role?: Role; active?: boolean };
 export type Priority = "low" | "medium" | "high";
 export type ColumnStage = "todo" | "in_progress" | "done" | null;
 

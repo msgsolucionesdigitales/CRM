@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { roleLabels } from "../lib/labels";
-import type { Role, User } from "../types";
+import type { Role, User, UserPatch } from "../types";
 import { CreateUserDialog, type UserDraft } from "./CreateUserDialog";
+import { EditUserDialog } from "./EditUserDialog";
 
 export function UsersView({
   users,
@@ -10,12 +11,13 @@ export function UsersView({
 }: {
   users: User[];
   onCreateUser: (draft: UserDraft) => Promise<void>;
-  onUpdateUser: (userId: string, patch: { role?: Role; active?: boolean }) => Promise<void>;
+  onUpdateUser: (userId: string, patch: UserPatch) => Promise<void>;
 }) {
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function updateUser(userId: string, patch: { role?: Role; active?: boolean }) {
+  async function updateUser(userId: string, patch: UserPatch) {
     setError(null);
     try {
       await onUpdateUser(userId, patch);
@@ -49,6 +51,7 @@ export function UsersView({
               <th className="px-4 py-3 font-medium">Email</th>
               <th className="px-4 py-3 font-medium">Rol</th>
               <th className="px-4 py-3 font-medium">Estado</th>
+              <th className="px-4 py-3 font-medium">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -92,6 +95,15 @@ export function UsersView({
                     </button>
                   </div>
                 </td>
+                <td className="px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setEditing(user)}
+                    className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+                  >
+                    Editar
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -104,6 +116,16 @@ export function UsersView({
             setCreating(false);
           }}
           onClose={() => setCreating(false)}
+        />
+      ) : null}
+      {editing ? (
+        <EditUserDialog
+          user={editing}
+          onSave={async (patch) => {
+            await updateUser(editing.id, patch);
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
         />
       ) : null}
     </div>

@@ -5,7 +5,7 @@ import type { UserDraft } from "./components/CreateUserDialog";
 import { ProjectsView } from "./components/ProjectsView";
 import { UsersView } from "./components/UsersView";
 import { apiRequest, ApiRequestError } from "./lib/api";
-import type { Project, Role, User } from "./types";
+import type { Project, User, UserPatch } from "./types";
 
 type View = "projects" | "users";
 type AuthState = "loading" | "setup" | "signed-out" | "signed-in" | "unavailable";
@@ -98,7 +98,7 @@ export default function App() {
     }
   }
 
-  async function handleUpdateUser(userId: string, patch: { role?: Role; active?: boolean }) {
+  async function handleUpdateUser(userId: string, patch: UserPatch) {
     try {
       const updated = await apiRequest<User>(`/api/users/${userId}`, { method: "PATCH", body: patch });
       setUsers((previous) => previous.map((item) => item.id === updated.id ? updated : item));

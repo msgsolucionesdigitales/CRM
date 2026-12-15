@@ -12,9 +12,14 @@ as SHA-256 token hashes. Admin permissions are checked server-side. Errors use
 - `POST /api/auth/setup` — local development only; body `{ name, email, password }`
   → `201 { user }` + session cookie. Creates the first admin once.
 - `POST /api/auth/login` — body `{ email, password }` → `200 { user }` + session cookie · `401` on bad credentials.
+- `POST /api/auth/forgot-password` — body `{ email }` → `202` with generic instructions. If
+  the account is active, sends a single-use link valid for one hour.
+- `POST /api/auth/reset-password` — body `{ token, password }` → `200` · `400` for invalid or
+  expired links. Revokes existing sessions after a successful reset.
 - `POST /api/auth/logout` → `204`.
 - `GET /api/auth/me` → `200 { user }` · `401` if no session.
 - Login is rate-limited per client IP. Passwords require at least 10 characters and use scrypt.
+Password recovery requests and token submissions are also rate-limited per client IP.
 
 `user`: `{ id, name, email, role: "admin" | "member", active: boolean }`.
 
@@ -85,9 +90,14 @@ returned non-archived only, ordered by `position` inside each column. The mock i
 
 - `GET /api/users` — authenticated → `200 User[]`; members see active accounts only.
 - `POST /api/users` — admin; body `{ name, email, password, role? }` → `201 User`.
-- `PATCH /api/users/:id` — admin; body `{ name?, role?, active?, password? }` → `200 User`.
+- `PATCH /api/users/:id` — admin; body `{ name?, email?, role?, active?, password? }` → `200 User`.
 - The last active admin cannot be demoted or deactivated. Deactivation and password changes
   revoke the user's sessions.
+
+Password recovery email requires `RESEND_API_KEY`, `EMAIL_FROM` (a verified Resend sender), and
+`APP_URL` to be set in the server environment (including Render). The build
+generates the Prisma client before building the frontend; deployed services must also apply
+pending Prisma migrations before serving traffic.
 
 ## Columns (admin)
 

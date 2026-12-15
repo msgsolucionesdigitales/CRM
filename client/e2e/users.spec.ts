@@ -35,6 +35,22 @@ test("changes a user role and it persists", async ({ page }) => {
   await expect(page.getByLabel("Rol de Abel")).toHaveValue("admin");
 });
 
+test("edits a user's name and email", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Usuarios" }).click();
+
+  const marcoRow = page.getByRole("row", { name: /Marco/ });
+  await marcoRow.getByRole("button", { name: "Editar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Editar usuario Marco" });
+  await dialog.getByLabel("Nombre").fill("Marco Díaz");
+  await dialog.getByLabel("Email").fill("marco.diaz@tecnoros.ar");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+
+  const updatedRow = page.getByRole("row", { name: /Marco Díaz/ });
+  await expect(updatedRow.getByText("marco.diaz@tecnoros.ar")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("deactivates a user and it persists", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Usuarios" }).click();
